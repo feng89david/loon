@@ -1,6 +1,7 @@
 #!name = 拼多多打卡
 #!desc = 拼多多每日打卡与消费券自动点亮，自动获取 CK（进百亿补贴会员打卡页一次）
 #!author = TG@ZenMoFiShi
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/eb/2a/b4/eb2ab478-e2b2-4c85-a238-47cacea5ff80/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/512x512bb.jpg
 
 [Script]
 http-request ^https:\/\/m\.pinduoduo\.net\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/pdddk-loon.js, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取1

@@ -1,6 +1,7 @@
 #!name = 美的服务签到
 #!desc = 美的服务小程序每日自动签到，自动获取与刷新 CK（进会员中心一次）
 #!author = TG@ZenMoFiShi
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d9/af/ca/d9afca4f-46f6-29a3-943c-f5befbbd5789/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg
 
 [Script]
 http-response ^https:\/\/mcsp\.midea\.com\/api\/cms_bff\/mcsp-uc-mvip-bff\/app\/login\/wx\/mini\/getLoginInfo\.do script-path=https://raw.githubusercontent.com/feng89david/loon/main/midea-loon.js, requires-body=true, timeout=30, enable=true, tag=美的CK抓取1

@@ -1,0 +1,12 @@
+#!name = 美的服务签到
+#!desc = 美的服务小程序每日自动签到，自动获取与刷新 CK（进会员中心一次）
+#!author = TG@ZenMoFiShi
+
+[Script]
+cron "10 9 * * *" script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/midea.js?v=1.0.2, timeout=60, enable=true, tag=美的服务签到
+http-response ^https:\/\/mcsp\.midea\.com\/api\/cms_bff\/mcsp-uc-mvip-bff\/app\/login\/wx\/mini\/getLoginInfo\.do script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/midea.js?v=1.0.2, requires-body=true, timeout=30, enable=true, tag=美的CK抓取1
+http-request ^https:\/\/mcsp\.midea\.com\/api\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/midea.js?v=1.0.2, requires-body=false, timeout=30, enable=true, tag=美的CK抓取2
+http-request ^https:\/\/mcsp-api\.midea\.com\/api\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/midea.js?v=1.0.2, requires-body=false, timeout=30, enable=true, tag=美的CK抓取3
+
+[MITM]
+hostname = mcsp.midea.com, mcsp-api.midea.com

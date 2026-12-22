@@ -3,10 +3,10 @@
 #!author = TG@ZenMoFiShi
 
 [Script]
-cron "18 8 * * *" script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/pdddk.js?v=1.2.0, timeout=120, enable=true, tag=拼多多打卡
-http-request ^https:\/\/m\.pinduoduo\.net\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/pdddk.js?v=1.2.0, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取1
-http-request ^https:\/\/api\.pinduoduo\.com\/api\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/pdddk.js?v=1.2.0, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取2
-http-request ^https:\/\/mobile\.yangkeduo\.com\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/pdddk.js?v=1.2.0, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取3
+cron "18 8 * * *" script-path=https://raw.githubusercontent.com/feng89david/loon/main/pdddk-loon.js, timeout=120, enable=true, tag=拼多多打卡
+http-request ^https:\/\/m\.pinduoduo\.net\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/pdddk-loon.js, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取1
+http-request ^https:\/\/api\.pinduoduo\.com\/api\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/pdddk-loon.js, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取2
+http-request ^https:\/\/mobile\.yangkeduo\.com\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/pdddk-loon.js, requires-body=false, timeout=30, enable=true, tag=拼多多CK抓取3
 
 [MITM]
 hostname = m.pinduoduo.net, api.pinduoduo.com, mobile.yangkeduo.com

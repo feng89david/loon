@@ -1,0 +1,15 @@
+#!name=中国移动签到CK抓取
+#!desc=只抓CK，定时在脚本里
+#!author=ZenMoFiShi
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/00/00/00/00000000-0000-0000-0000-000000000000/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg
+
+[Script]
+http-request ^https:\/\/wx\.10086\.cn\/qwhdhub\/api\/mark\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/cmcc-loon.js, requires-body=false, timeout=60, enable=true, tag=移动抓取1
+http-response ^https:\/\/wx\.10086\.cn\/qwhdhub\/qwhdmark\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/cmcc-loon.js, requires-body=true, timeout=60, enable=true, tag=移动抓取2
+http-request ^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin script-path=https://raw.githubusercontent.com/feng89david/loon/main/cmcc-loon.js, requires-body=true, timeout=60, enable=true, tag=移动抓取3
+http-response ^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin script-path=https://raw.githubusercontent.com/feng89david/loon/main/cmcc-loon.js, requires-body=true, timeout=60, enable=true, tag=移动抓取4
+http-request ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin script-path=https://raw.githubusercontent.com/feng89david/loon/main/cmcc-loon.js, requires-body=true, timeout=60, enable=true, tag=移动抓取5
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin script-path=https://raw.githubusercontent.com/feng89david/loon/main/cmcc-loon.js, requires-body=true, timeout=60, enable=true, tag=移动抓取6
+
+[MITM]
+hostname = wx.10086.cn, client.app.coc.10086.cn

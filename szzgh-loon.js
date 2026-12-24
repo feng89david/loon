@@ -103,9 +103,9 @@ var SZ_CATEGORY = "4BDD2459CFDE48C99C376EDA440AAEB4"; // 学习成长
 var SZ_CATEGORY_UNION = "25C7C16BAE7D430E95F75C268BD6DBDB"; // 了解工会
 // 了解工会浏览任务 apiId 明文（拼音首字母+01，疗休养/困难帮扶/深工守护/法律法规为代码包实证）
 var SZ_BROWSE_CODES = {
-  "技能竞赛": ["jnjs01", "jingsai01"],
+  "技能竞赛": ["js01", "jn01", "jnjs", "jingsai", "skill01", "competition01", "jsjs01"],
   "互助保障": ["hzbz01", "hz01"],
-  "阵地活动": ["zdhd01", "zd01"],
+  "阵地活动": ["zhd01", "zdhd", "huodong01", "position01", "zdh01", "activity01"],
   "深工学堂": ["sgxt01"],
   "工匠云课堂": ["gjykt01", "gj01"],
   "疗休养基地": ["lxy01"],

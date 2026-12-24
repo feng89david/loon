@@ -119,7 +119,7 @@ async function gzBalance(st) {
 }
 
 // 分分兑/周三折上折可换券：listOfEquityCoupons 列券，queryCouponsInfo 查库存
-// （库存 = total_num - sale_num），不列穗工惠购满减券和没库存的，按积分升序最多 8 张
+// （库存 = total_num - sale_num），不列穗工惠购满减券，没库存的也列并标注
 async function gzCoupons(st, mallHeaders, balance) {
   try {
     var res = await gzReq(st, "POST", "/szqy/appnew/mall/listOfEquityCoupons", "{}", mallHeaders);
@@ -134,7 +134,6 @@ async function gzCoupons(st, mallHeaders, balance) {
         var points = Number(cp.redeem_points) || 0;
         if (!name || points <= 0) continue;
         if (name.indexOf("惠购满") !== -1) continue;
-        if (balance != null && points > balance) continue;
         items.push({ col: col, name: name, points: points, id: cp.coupon_id, act: a.activity_info_id });
       }
     }
@@ -147,17 +146,15 @@ async function gzCoupons(st, mallHeaders, balance) {
       var d = info.json && info.json.data;
       if (Array.isArray(d)) d = d[0];
       var remain = d ? (Number(d.total_num) || 0) - (Number(d.sale_num) || 0) : null;
-      gzLog(it.col + " " + it.name + " " + it.points + "分 库存" + (remain == null ? "未知" : remain));
-      if (remain != null && remain <= 0) continue;
-      lines.push(it.col + "可换：" + it.name + " " + it.points + "分" +
-        (remain != null ? "（剩" + remain + "）" : ""));
-      if (lines.length >= 8) break;
+      var tag = remain != null && remain <= 0 ? "没库存" : "可换";
+      lines.push(it.col + tag + "：" + it.name + " " + it.points + "分" +
+        (remain != null ? "（剩" + remain + "）" : "（库存未知）"));
     }
     return lines;
   } catch (e) { gzLog("查分分兑失败：" + String(e && e.message || e)); return []; }
 }
 
-// 积分商城商品：queryMallIntegralCommoditysAndSku，余额够换的按积分升序最多 5 件
+// 积分商城商品：queryMallIntegralCommoditysAndSku，全部列出（含没库存的），按积分升序标库存
 async function gzGoods(st, mallHeaders, balance) {
   try {
     var body = JSON.stringify({ current_page: 1, page_size: 20, queryValue: "", shopId: "", orderBy: "1",
@@ -167,10 +164,16 @@ async function gzGoods(st, mallHeaders, balance) {
     var rows = res.json && res.json.data && res.json.data.rows;
     if (!rows || !rows.length) return [];
     var items = rows.map(function (r) {
-      return { name: r.commodity_name || "", points: Number(r.sku_integral != null ? r.sku_integral : r.integral_num) || 0 };
-    }).filter(function (x) { return x.name && x.points > 0 && (balance == null || x.points <= balance); });
+      var stock = 0;
+      for (var sku of (r.skuList || [])) stock += Number(sku.stock_num) || 0;
+      return { name: r.commodity_name || "",
+               points: Number(r.sku_integral != null ? r.sku_integral : r.integral_num) || 0,
+               stock: stock };
+    }).filter(function (x) { return x.name && x.points > 0; });
     items.sort(function (a, b) { return a.points - b.points; });
-    return items.slice(0, 5).map(function (x) { return "商城可换：" + x.name + " " + x.points + "分"; });
+    return items.map(function (x) {
+      return (x.stock > 0 ? "商城可换：" : "商城没库存：") + x.name + " " + x.points + "分（剩" + x.stock + "）";
+    });
   } catch (e) { gzLog("查积分商城失败：" + String(e && e.message || e)); return []; }
 }
 

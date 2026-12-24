@@ -6,28 +6,29 @@
 //     data=0 表示今日已完成/无此任务；data 为对象含 config_id/get_type/browse_sec
 //   get_type=2 需浏览 browse_sec 秒后领取，get_type=1 直接领取
 //   GET /szgh/api/integral/integralreceive?config_id=ID，data 为到账积分
-// 已确认代码：MRDL 每日登录、XWZX 阅读新闻资讯、HYHD 浏览会员活动、ZD 查看服务阵地。
-// 其余为拼音候选代码（分享/穗工学习/产业工人/职工维权/悦读圆梦/穗工健康/穗工文化/
-// 积分中心/穗工商城），查不到配置自动跳过，不会误领。
+// 任务代码已由 queryIntegralConfig 确认：FXYM 分享、MRDL 每日登录、XWZX 新闻资讯、
+// SGXX 穗工学习、JSGG 产业工人、ZGWQ 职工维权、YDYM 悦读圆梦、SGJK 穗工健康、
+// SGWH 穗工文化、HYJF 积分中心、SGSC 穗工商城；HYHD 会员活动、ZD 服务阵地为 0 分项。
+// 通知附分分兑/周三折上折可换券（listOfEquityCoupons，不列穗工惠购满减券）。
 // 余额：getJumpInfo(h5Code=sgsc) 换 ticket -> memberInfoByTicket 换商城 token
 //       -> queryMyIntegralCountV2。
 
 var GZ_BASE = "https://zh.gzgh.org.cn";
 var GZ_STORE = "gzgh_data";
 var GZ_TASKS = [
-  { name: "分享页面", codes: ["FX", "FXYM"], times: 3 },
+  { name: "分享页面", codes: ["FXYM"], times: 3 },
   { name: "每日登录", codes: ["MRDL"], times: 1 },
   { name: "阅读一篇新闻资讯", codes: ["XWZX"], times: 1 },
   { name: "浏览会员活动", codes: ["HYHD"], times: 1 },
-  { name: "浏览穗工学习", codes: ["SGXX", "SGX"], times: 1 },
-  { name: "浏览产业工人队伍建设改革", codes: ["CYGR", "CYGRDW"], times: 1 },
-  { name: "查看服务阵地", codes: ["ZD", "FWZD"], times: 1 },
-  { name: "职工维权", codes: ["ZGWQ", "WQ"], times: 1 },
-  { name: "悦读圆梦", codes: ["YDYM", "YD"], times: 1 },
-  { name: "穗工健康", codes: ["SGJK", "JK"], times: 1 },
-  { name: "穗工文化", codes: ["SGWH", "WH"], times: 1 },
-  { name: "浏览积分中心", codes: ["JFZX", "JF"], times: 1 },
-  { name: "穗工商城", codes: ["SGSC", "SC"], times: 1 }
+  { name: "浏览穗工学习", codes: ["SGXX"], times: 1 },
+  { name: "浏览产业工人队伍建设改革", codes: ["JSGG"], times: 1 },
+  { name: "查看服务阵地", codes: ["ZD"], times: 1 },
+  { name: "职工维权", codes: ["ZGWQ"], times: 1 },
+  { name: "悦读圆梦", codes: ["YDYM"], times: 1 },
+  { name: "穗工健康", codes: ["SGJK"], times: 1 },
+  { name: "穗工文化", codes: ["SGWH"], times: 1 },
+  { name: "浏览积分中心", codes: ["HYJF"], times: 1 },
+  { name: "穗工商城", codes: ["SGSC"], times: 1 }
 ];
 
 function gzNotify(sub, body) { try { $notification.post("广州工会", sub || "", body || ""); } catch (e) {} }
@@ -113,24 +114,30 @@ async function gzBalance(st) {
   } catch (e) { gzLog("查余额失败：" + String(e && e.message || e)); return null; }
 }
 
-// 积分商城可换商品：queryMallIntegralCommoditysAndSku，列出余额够换的（按积分升序，最多 5 件）
-async function gzGoods(st, mallHeaders, balance) {
+// 分分兑/周三折上折可换券：listOfEquityCoupons，不列穗工惠购满减券，按积分升序最多 8 张
+async function gzCoupons(st, mallHeaders, balance) {
   try {
-    var body = JSON.stringify({ current_page: 1, page_size: 20, queryValue: "", shopId: "", orderBy: "1",
-      commTypeParentId: "", commTypeId: "", couponId: "", lowIntegral: "", highIntegral: "",
-      venueCode: "", integralTypeId: "" });
-    var res = await gzReq(st, "POST", "/szqy/appnew/mall/queryMallIntegralCommoditysAndSku", body, mallHeaders);
-    var rows = res.json && res.json.data && res.json.data.rows;
-    if (!rows || !rows.length) return [];
-    var items = rows.map(function (r) {
-      return { name: r.commodity_name || "", points: Number(r.sku_integral != null ? r.sku_integral : r.integral_num) || 0 };
-    }).filter(function (x) { return x.name && x.points > 0; });
-    items.sort(function (a, b) { return a.points - b.points; });
+    var res = await gzReq(st, "POST", "/szqy/appnew/mall/listOfEquityCoupons", "{}", mallHeaders);
+    var acts = res.json && res.json.data;
+    if (!acts || !acts.length) return [];
+    var items = [];
+    for (var a of acts) {
+      var col = a.column_name || "";
+      if (col !== "分分兑" && col !== "周三折上折") continue;
+      for (var cp of (a.rights_coupons || [])) {
+        var name = cp.coupon_name || "";
+        var points = Number(cp.redeem_points) || 0;
+        if (!name || points <= 0) continue;
+        if (name.indexOf("惠购满") !== -1) continue;
+        items.push({ col: col, name: name, points: points });
+      }
+    }
+    items.sort(function (x, y) { return x.points - y.points; });
     var afford = balance != null ? items.filter(function (x) { return x.points <= balance; }) : items;
-    return (afford.length ? afford : items).slice(0, 5).map(function (x) {
-      return "可换：" + x.name + " " + x.points + "分";
+    return (afford.length ? afford : items).slice(0, 8).map(function (x) {
+      return x.col + "可换：" + x.name + " " + x.points + "分";
     });
-  } catch (e) { gzLog("查积分商城失败：" + String(e && e.message || e)); return []; }
+  } catch (e) { gzLog("查分分兑失败：" + String(e && e.message || e)); return []; }
 }
 
 async function gzTask() {
@@ -168,7 +175,7 @@ async function gzTask() {
   var balInfo = await gzBalance(st);
   var balance = balInfo && balInfo.num;
   if (balInfo && balInfo.mallHeaders) {
-    var goods = await gzGoods(st, balInfo.mallHeaders, balance);
+    var goods = await gzCoupons(st, balInfo.mallHeaders, balance);
     for (var g of goods) lines.push(g);
   }
   gzNotify("今日 +" + total + (balance != null ? "，余额 " + balance : ""), lines.join("\n"));

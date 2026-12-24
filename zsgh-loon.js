@@ -169,7 +169,7 @@ async function zsTask() {
 
   var sum = await zsReq(st, "/api/member-mall/member/summary");
   var balance = sum.json && sum.json.data && sum.json.data.availableCertPoints;
-  // 积分商城可换商品：mall/goods/page，列出有库存且余额够换的（按积分升序，最多 5 件）
+  // 积分商城商品：mall/goods/page，全部列出（含没库存的），按积分升序，标剩余库存
   try {
     var goods = await zsReq(st, "/api/member-mall/mall/goods/page",
       { pageNum: 1, pageSize: 20, goodsStatus: 1, status: 0 });
@@ -178,11 +178,12 @@ async function zsTask() {
       var items = list.map(function (g) {
         return { name: g.goodsName || "", points: Number(g.requiredPoints) || 0,
                  stock: g.stockAvailable != null ? Number(g.stockAvailable) : 1 };
-      }).filter(function (x) { return x.name && x.points > 0 && x.stock > 0; });
+      }).filter(function (x) { return x.name && x.points > 0; });
       items.sort(function (a, b) { return a.points - b.points; });
-      var afford = balance != null ? items.filter(function (x) { return x.points <= Number(balance); }) : items;
-      var show = (afford.length ? afford : items).slice(0, 5);
-      for (var it of show) lines.push("可换：" + it.name + " " + it.points + "分（剩" + it.stock + "）");
+      for (var it of items) {
+        var tag = it.stock > 0 ? "可换" : "没库存";
+        lines.push(tag + "：" + it.name + " " + it.points + "分（剩" + it.stock + "）");
+      }
     }
   } catch (e) { zsLog("查积分商城失败：" + String(e && e.message || e)); }
   zsNotify("今日 +" + total + (balance != null ? "，余额 " + balance : ""), lines.join("\n"));

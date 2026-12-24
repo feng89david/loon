@@ -217,7 +217,8 @@ async function szTask() {
     for (var t of tasks) if (t.name === name) task = t;
     if (!task) continue;
     if (task.isTaskComplete || task.point >= task.taskPointTotal) {
-      lines.push(name + " 已满 " + task.point + "/" + task.taskPointTotal);
+      szLog(name + " 已完成 " + task.point + "/" + task.taskPointTotal);
+      lines.push(name + " 已完成 " + task.point + "/" + task.taskPointTotal);
       continue;
     }
     var type = SZ_TYPES[name];
@@ -257,7 +258,11 @@ async function szTask() {
     var unionTasks = unionRes.json && unionRes.json.data;
     if (unionTasks) {
       for (var ut of unionTasks) {
-        if (ut.isTaskComplete || ut.point >= ut.taskPointTotal) continue;
+        if (ut.isTaskComplete || ut.point >= ut.taskPointTotal) {
+          szLog(ut.name + " 已完成 " + ut.point + "/" + ut.taskPointTotal);
+          lines.push(ut.name + " 已完成");
+          continue;
+        }
         var codes = SZ_BROWSE_CODES[ut.name];
         if (!codes) { lines.push(ut.name + " 未知代码，跳过"); continue; }
         await szSleep(12000);

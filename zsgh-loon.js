@@ -182,7 +182,7 @@ async function zsTask() {
       items.sort(function (a, b) { return a.points - b.points; });
       var afford = balance != null ? items.filter(function (x) { return x.points <= Number(balance); }) : items;
       var show = (afford.length ? afford : items).slice(0, 5);
-      for (var it of show) lines.push("可换：" + it.name + " " + it.points + "分");
+      for (var it of show) lines.push("可换：" + it.name + " " + it.points + "分（剩" + it.stock + "）");
     }
   } catch (e) { zsLog("查积分商城失败：" + String(e && e.message || e)); }
   zsNotify("今日 +" + total + (balance != null ? "，余额 " + balance : ""), lines.join("\n"));

@@ -78,7 +78,11 @@ function gzReq(st, method, path, body, extraHeaders) {
       "User-Agent": st.ua || "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.81",
       "Referer": "https://servicewechat.com/wx89bfdc3a532c679e/316/page-frame.html"
     };
-    if (extraHeaders) for (var k in extraHeaders) headers[k] = extraHeaders[k];
+    if (extraHeaders) {
+      // 商城 H5 接口只用 mallHeaders（带小程序头会被网关 502）
+      headers = { "content-type": "application/json", "User-Agent": headers["User-Agent"] };
+      for (var k in extraHeaders) headers[k] = extraHeaders[k];
+    }
     var opts = { url: GZ_BASE + path, headers: headers, body: body || "" };
     var cb = function (err, resp, data) {
       if (err) { reject(new Error(String(err))); return; }
@@ -114,7 +118,8 @@ async function gzBalance(st) {
   } catch (e) { gzLog("查余额失败：" + String(e && e.message || e)); return null; }
 }
 
-// 分分兑/周三折上折可换券：listOfEquityCoupons，不列穗工惠购满减券，按积分升序最多 8 张
+// 分分兑/周三折上折可换券：listOfEquityCoupons 列券，queryCouponsInfo 查库存
+// （库存 = total_num - sale_num），不列穗工惠购满减券和没库存的，按积分升序最多 8 张
 async function gzCoupons(st, mallHeaders, balance) {
   try {
     var res = await gzReq(st, "POST", "/szqy/appnew/mall/listOfEquityCoupons", "{}", mallHeaders);
@@ -129,15 +134,44 @@ async function gzCoupons(st, mallHeaders, balance) {
         var points = Number(cp.redeem_points) || 0;
         if (!name || points <= 0) continue;
         if (name.indexOf("惠购满") !== -1) continue;
-        items.push({ col: col, name: name, points: points });
+        if (balance != null && points > balance) continue;
+        items.push({ col: col, name: name, points: points, id: cp.coupon_id, act: a.activity_info_id });
       }
     }
     items.sort(function (x, y) { return x.points - y.points; });
-    var afford = balance != null ? items.filter(function (x) { return x.points <= balance; }) : items;
-    return (afford.length ? afford : items).slice(0, 8).map(function (x) {
-      return x.col + "可换：" + x.name + " " + x.points + "分";
-    });
+    var lines = [];
+    for (var it of items) {
+      var info = await gzReq(st, "GET",
+        "/szqy/openapi/rights/queryCouponsInfo?activity_info_id=" + it.act + "&coupon_id=" + it.id,
+        "", mallHeaders);
+      var d = info.json && info.json.data;
+      if (Array.isArray(d)) d = d[0];
+      var remain = d ? (Number(d.total_num) || 0) - (Number(d.sale_num) || 0) : null;
+      gzLog(it.col + " " + it.name + " " + it.points + "分 库存" + (remain == null ? "未知" : remain));
+      if (remain != null && remain <= 0) continue;
+      lines.push(it.col + "可换：" + it.name + " " + it.points + "分" +
+        (remain != null ? "（剩" + remain + "）" : ""));
+      if (lines.length >= 8) break;
+    }
+    return lines;
   } catch (e) { gzLog("查分分兑失败：" + String(e && e.message || e)); return []; }
+}
+
+// 积分商城商品：queryMallIntegralCommoditysAndSku，余额够换的按积分升序最多 5 件
+async function gzGoods(st, mallHeaders, balance) {
+  try {
+    var body = JSON.stringify({ current_page: 1, page_size: 20, queryValue: "", shopId: "", orderBy: "1",
+      commTypeParentId: "", commTypeId: "", couponId: "", lowIntegral: "", highIntegral: "",
+      venueCode: "", integralTypeId: "" });
+    var res = await gzReq(st, "POST", "/szqy/appnew/mall/queryMallIntegralCommoditysAndSku", body, mallHeaders);
+    var rows = res.json && res.json.data && res.json.data.rows;
+    if (!rows || !rows.length) return [];
+    var items = rows.map(function (r) {
+      return { name: r.commodity_name || "", points: Number(r.sku_integral != null ? r.sku_integral : r.integral_num) || 0 };
+    }).filter(function (x) { return x.name && x.points > 0 && (balance == null || x.points <= balance); });
+    items.sort(function (a, b) { return a.points - b.points; });
+    return items.slice(0, 5).map(function (x) { return "商城可换：" + x.name + " " + x.points + "分"; });
+  } catch (e) { gzLog("查积分商城失败：" + String(e && e.message || e)); return []; }
 }
 
 async function gzTask() {
@@ -175,7 +209,9 @@ async function gzTask() {
   var balInfo = await gzBalance(st);
   var balance = balInfo && balInfo.num;
   if (balInfo && balInfo.mallHeaders) {
-    var goods = await gzCoupons(st, balInfo.mallHeaders, balance);
+    var coupons = await gzCoupons(st, balInfo.mallHeaders, balance);
+    for (var c of coupons) lines.push(c);
+    var goods = await gzGoods(st, balInfo.mallHeaders, balance);
     for (var g of goods) lines.push(g);
   }
   gzNotify("今日 +" + total + (balance != null ? "，余额 " + balance : ""), lines.join("\n"));

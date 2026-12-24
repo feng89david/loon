@@ -1,0 +1,9 @@
+#!name=广州工会CK抓取
+#!desc=只抓CK，定时在脚本里
+#!author=feng89david
+
+[Script]
+http-request ^https:\/\/zh\.gzgh\.org\.cn\/szgh\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/gzgh-loon.js, requires-body=false, timeout=60, enable=true, tag=广州工会抓CK
+
+[MITM]
+hostname = zh.gzgh.org.cn

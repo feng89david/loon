@@ -1,0 +1,9 @@
+#!name=福州工会答题CK抓取
+#!desc=只抓CK，定时在脚本里
+#!author=feng89david
+
+[Script]
+http-request ^https:\/\/ec\.fzszgh\.com\/api\/fzgh\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/fzgh-loon.js, requires-body=false, timeout=60, enable=true, tag=福州工会抓CK
+
+[MITM]
+hostname = ec.fzszgh.com

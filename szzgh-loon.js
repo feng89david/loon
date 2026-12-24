@@ -100,6 +100,19 @@ function szEncryptV2(plain, keyStr, ivStr) {
 var SZ_STORE = "szzgh_data";
 var SZ_BASE = "https://lsapp.szzgh.org:99";
 var SZ_CATEGORY = "4BDD2459CFDE48C99C376EDA440AAEB4"; // 学习成长
+var SZ_CATEGORY_UNION = "25C7C16BAE7D430E95F75C268BD6DBDB"; // 了解工会
+// 了解工会浏览任务 apiId 明文（拼音首字母+01，疗休养/困难帮扶/深工守护/法律法规为代码包实证）
+var SZ_BROWSE_CODES = {
+  "技能竞赛": ["jnjs01", "jingsai01"],
+  "互助保障": ["hzbz01", "hz01"],
+  "阵地活动": ["zdhd01", "zd01"],
+  "深工学堂": ["sgxt01"],
+  "工匠云课堂": ["gjykt01", "gj01"],
+  "疗休养基地": ["lxy01"],
+  "困难帮扶": ["knbf01"],
+  "深工守护": ["sgsh01"],
+  "法律法规": ["flfw01"]
+};
 var SZ_COLUMNS = {
   article: "2C7504ADD2DF4503B07CB40EBC24C7AF",
   video: "D8C9821B50C54E7FA052AAA21EBBB301",
@@ -238,6 +251,30 @@ async function szTask() {
     }
     if (done) lines.push(name + " +" + done * single);
   }
+  // 了解工会：浏览10秒各+10，type108，apiId 明文为拼音代码
+  try {
+    var unionRes = await szReq(st, "POST", "/api/ebs/point/energytree/userTaskListByCategory?typeId=" + SZ_CATEGORY_UNION, "", false);
+    var unionTasks = unionRes.json && unionRes.json.data;
+    if (unionTasks) {
+      for (var ut of unionTasks) {
+        if (ut.isTaskComplete || ut.point >= ut.taskPointTotal) continue;
+        var codes = SZ_BROWSE_CODES[ut.name];
+        if (!codes) { lines.push(ut.name + " 未知代码，跳过"); continue; }
+        await szSleep(12000);
+        var uDone = false;
+        for (var code of codes) {
+          var body = { apiId: szEncryptV2(code, secretKey, iv), buryingPointType: 108, systemType: 0 };
+          var ures = await szReq(st, "POST", "/api/ebs/point/pointTask/completePointTask", JSON.stringify(body), true);
+          var ur = ures.json || { code: -1, msg: "HTTP " + ures.status };
+          szLog(ut.name + " " + code + " 结果 code=" + ur.code + " " + (ur.data || ur.msg || ""));
+          if (String(ur.code) === "0") { lines.push(ut.name + " +10"); uDone = true; break; }
+          if (String(ur.code) === "202") { lines.push(ut.name + " 已完成"); uDone = true; break; }
+        }
+        if (!uDone) lines.push(ut.name + " 失败");
+        await szSleep(1500);
+      }
+    }
+  } catch (e) { szLog("了解工会失败：" + String(e && e.message || e)); }
   var bal2 = await szReq(st, "POST", "/api/ebs/point/memberPoint/getUserPoint", "", false);
   var balance2 = bal2.json && bal2.json.data;
   szNotify("余额 " + (balance2 != null ? balance2 : balance), lines.join("\n"));

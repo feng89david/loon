@@ -1,0 +1,9 @@
+#!name=深工能量树CK抓取
+#!desc=只抓CK和apiId，定时在脚本里
+#!author=feng89david
+
+[Script]
+http-request ^https:\/\/lsapp\.szzgh\.org:99\/api\/ebs\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/szzgh-loon.js, requires-body=true, timeout=60, enable=true, tag=深工能量树抓CK
+
+[MITM]
+hostname = lsapp.szzgh.org

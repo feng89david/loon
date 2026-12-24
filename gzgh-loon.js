@@ -31,7 +31,7 @@ var GZ_TASKS = [
   { name: "穗工商城", codes: ["SGSC"], times: 1 }
 ];
 
-function gzNotify(sub, body) { try { $notification.post("广州工会", sub || "", body || ""); } catch (e) {} }
+function gzNotify(sub, body) { console.log(sub + "\n" + body); try { $notification.post("广州工会", sub || "", body || ""); } catch (e) {} }
 function gzLog(m) { console.log("[广州工会] " + m); }
 function gzSleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function gzLoad() { try { return JSON.parse($persistentStore.read(GZ_STORE) || "{}") || {}; } catch (e) { return {}; } }

@@ -56,7 +56,7 @@ function zsMd5(input) {
 var ZS_BASE = "https://zhgh.zszgh.com";
 var ZS_STORE = "zsgh_data";
 
-function zsNotify(sub, body) { try { $notification.post("中山工会", sub || "", body || ""); } catch (e) {} }
+function zsNotify(sub, body) { console.log(sub + "\n" + body); try { $notification.post("中山工会", sub || "", body || ""); } catch (e) {} }
 function zsLog(m) { console.log("[中山工会] " + m); }
 function zsSleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function zsLoad() { try { return JSON.parse($persistentStore.read(ZS_STORE) || "{}") || {}; } catch (e) { return {}; } }

@@ -239,7 +239,7 @@ async function szTask() {
       var pk = ids[(c + (name === "分享文章" ? 3 : 0)) % Math.max(ids.length, 1)];
       if (!pk) break;
       await szReq(st, "GET", "/api/ebs/ebs/operationNewsInfo/info/" + pk, "", false);
-      var wait = name === "收听音频" ? 310000 : name === "阅读文章" ? 12000 : name === "观看视频" ? 15000 : 3000;
+      var wait = name === "收听音频" ? 15000 : name === "阅读文章" ? 12000 : name === "观看视频" ? 15000 : 3000;
       szLog(name + " 第" + (c + 1) + "次，等待 " + Math.round(wait / 1000) + " 秒");
       await szSleep(wait);
       var r = await complete(type, pk);

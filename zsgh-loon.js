@@ -10,6 +10,49 @@
 // 请求体 {} 时 sign 为空（小程序拦截器：body 非 {} 才 md5 签名），
 // 头带 token、idempotent、domainCode=MOBILE、appId=1、Client-Type=MP、timestamp。
 
+// 纯 JS MD5（中山工会 sign 用：body 非 {} 时 sign=md5(body+timestamp+固定串)）
+function zsMd5(input) {
+  function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
+  function add(x, y) {
+    var l = (x & 0xffff) + (y & 0xffff), m = (x >> 16) + (y >> 16) + (l >> 16);
+    return (m << 16) | (l & 0xffff);
+  }
+  var S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+           4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  var K = [];
+  for (var i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+  var str = unescape(encodeURIComponent(input));
+  var len = str.length;
+  var words = [];
+  for (var j = 0; j < len; j++) words[j >> 2] |= str.charCodeAt(j) << ((j % 4) * 8);
+  words[len >> 2] |= 0x80 << ((len % 4) * 8);
+  words[(((len + 8) >> 6) << 4) + 14] = len * 8;
+  var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (var b = 0; b < words.length; b += 16) {
+    var A = a0, B = b0, C = c0, D = d0;
+    for (var t = 0; t < 64; t++) {
+      var F, g;
+      if (t < 16) { F = (B & C) | (~B & D); g = t; }
+      else if (t < 32) { F = (D & B) | (~D & C); g = (5 * t + 1) % 16; }
+      else if (t < 48) { F = B ^ C ^ D; g = (3 * t + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * t) % 16; }
+      F = add(add(add(F, A), K[t]), words[b + g] || 0);
+      A = D; D = C; C = B;
+      B = add(B, rl(F, S[t]));
+    }
+    a0 = add(a0, A); b0 = add(b0, B); c0 = add(c0, C); d0 = add(d0, D);
+  }
+  function hex(n) {
+    var s = "";
+    for (var i = 0; i < 4; i++) {
+      var byte = (n >> (i * 8)) & 0xff;
+      s += (byte < 16 ? "0" : "") + byte.toString(16);
+    }
+    return s;
+  }
+  return hex(a0) + hex(b0) + hex(c0) + hex(d0);
+}
+
 var ZS_BASE = "https://zhgh.zszgh.com";
 var ZS_STORE = "zsgh_data";
 
@@ -46,8 +89,10 @@ function zsCapture() {
   }
 }
 
-function zsReq(st, path) {
+function zsReq(st, path, bodyObj) {
   return new Promise(function (resolve, reject) {
+    var body = bodyObj ? JSON.stringify(bodyObj) : "{}";
+    var ts = String(Date.now());
     var opts = {
       url: ZS_BASE + path,
       headers: {
@@ -56,13 +101,13 @@ function zsReq(st, path) {
         "domainCode": "MOBILE",
         "appId": "1",
         "Client-Type": "MP",
-        "sign": "",
-        "timestamp": String(Date.now()),
+        "sign": body === "{}" ? "" : zsMd5(body + ts + "d(_#&jndsd834"),
+        "timestamp": ts,
         "content-type": "application/json",
         "User-Agent": st.ua || "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.81",
         "Referer": "https://servicewechat.com/wx2d6457c9c650261d/101/page-frame.html"
       },
-      body: "{}"
+      body: body
     };
     $httpClient.post(opts, function (err, resp, data) {
       if (err) { reject(new Error(String(err))); return; }
@@ -124,6 +169,22 @@ async function zsTask() {
 
   var sum = await zsReq(st, "/api/member-mall/member/summary");
   var balance = sum.json && sum.json.data && sum.json.data.availableCertPoints;
+  // 积分商城可换商品：mall/goods/page，列出有库存且余额够换的（按积分升序，最多 5 件）
+  try {
+    var goods = await zsReq(st, "/api/member-mall/mall/goods/page",
+      { pageNum: 1, pageSize: 20, goodsStatus: 1, status: 0 });
+    var list = goods.json && goods.json.pageInfo && goods.json.pageInfo.list;
+    if (list && list.length) {
+      var items = list.map(function (g) {
+        return { name: g.goodsName || "", points: Number(g.requiredPoints) || 0,
+                 stock: g.stockAvailable != null ? Number(g.stockAvailable) : 1 };
+      }).filter(function (x) { return x.name && x.points > 0 && x.stock > 0; });
+      items.sort(function (a, b) { return a.points - b.points; });
+      var afford = balance != null ? items.filter(function (x) { return x.points <= Number(balance); }) : items;
+      var show = (afford.length ? afford : items).slice(0, 5);
+      for (var it of show) lines.push("可换：" + it.name + " " + it.points + "分");
+    }
+  } catch (e) { zsLog("查积分商城失败：" + String(e && e.message || e)); }
   zsNotify("今日 +" + total + (balance != null ? "，余额 " + balance : ""), lines.join("\n"));
 }
 

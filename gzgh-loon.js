@@ -109,8 +109,28 @@ async function gzBalance(st) {
     mallHeaders["app-auth"] = tok;
     var bal = await gzReq(st, "POST", "/szqy/openapi/mall/queryMyIntegralCountV2", "{}", mallHeaders);
     var num = bal.json && bal.json.data && bal.json.data.integral_num;
-    return num != null ? num : null;
+    return { num: num != null ? Number(num) : null, mallHeaders: mallHeaders };
   } catch (e) { gzLog("查余额失败：" + String(e && e.message || e)); return null; }
+}
+
+// 积分商城可换商品：queryMallIntegralCommoditysAndSku，列出余额够换的（按积分升序，最多 5 件）
+async function gzGoods(st, mallHeaders, balance) {
+  try {
+    var body = JSON.stringify({ current_page: 1, page_size: 20, queryValue: "", shopId: "", orderBy: "1",
+      commTypeParentId: "", commTypeId: "", couponId: "", lowIntegral: "", highIntegral: "",
+      venueCode: "", integralTypeId: "" });
+    var res = await gzReq(st, "POST", "/szqy/appnew/mall/queryMallIntegralCommoditysAndSku", body, mallHeaders);
+    var rows = res.json && res.json.data && res.json.data.rows;
+    if (!rows || !rows.length) return [];
+    var items = rows.map(function (r) {
+      return { name: r.commodity_name || "", points: Number(r.sku_integral != null ? r.sku_integral : r.integral_num) || 0 };
+    }).filter(function (x) { return x.name && x.points > 0; });
+    items.sort(function (a, b) { return a.points - b.points; });
+    var afford = balance != null ? items.filter(function (x) { return x.points <= balance; }) : items;
+    return (afford.length ? afford : items).slice(0, 5).map(function (x) {
+      return "可换：" + x.name + " " + x.points + "分";
+    });
+  } catch (e) { gzLog("查积分商城失败：" + String(e && e.message || e)); return []; }
 }
 
 async function gzTask() {
@@ -145,7 +165,12 @@ async function gzTask() {
     else lines.push(task.name + (gotConfig ? " 未到账" : " 已完成"));
     await gzSleep(800);
   }
-  var balance = await gzBalance(st);
+  var balInfo = await gzBalance(st);
+  var balance = balInfo && balInfo.num;
+  if (balInfo && balInfo.mallHeaders) {
+    var goods = await gzGoods(st, balInfo.mallHeaders, balance);
+    for (var g of goods) lines.push(g);
+  }
   gzNotify("今日 +" + total + (balance != null ? "，余额 " + balance : ""), lines.join("\n"));
 }
 

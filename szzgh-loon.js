@@ -1,30 +1,118 @@
-// 深圳工会深工能量树（Loon 版）
-// 类型：双模式脚本。抓取插件（szzgh-ck.lpx，含 MITM lsapp.szzgh.org）抓 token 和
-// 每次手动完成任务时的 apiId（V2 加密串，会过期）存本地；定时任务复用做学习成长四项：
-// 阅读文章104 / 观看视频105 / 分享文章106 / 收听音频108。
-// apiId 失效时通知进小程序手动各做一次刷新。依据 2026-12-24 Loon 抓包 179/180。
+// 深圳工会深工能量树（Loon 版 v2，V2 已解密）
+// 类型：双模式。抓取插件（szzgh-ck.lpx，含 MITM lsapp.szzgh.org）只抓 token；
+// 定时任务每次先调 reKey 拿 secretKey/iv，现算 apiId=V2:AES-CBC(sig00x)，不用手动刷新。
+// 明文映射（小程序代码）：101登录sig001 102生日sig002 103入会sig003 104阅读sig004
+// 105视频sig005 106分享sig006 108音频sig007。加密：AES-CBC/Pkcs7，key/iv 为 UTF-8 字符串，
+// 输出 "V2:"+Base64(iv字节||密文)。依据 2026-12-24 小程序 431 包 utils/util.js。
+
+// AES-CBC 加密（纯 JS，支持 128/192/256 位 key），输出 V2:Base64(iv||密文)
+var SZ_SBOX = null;
+function szInitSbox() {
+  if (SZ_SBOX) return;
+  var p = 1, q = 1, sbox = new Array(256);
+  do {
+    p = p ^ ((p << 1) & 0xff) ^ (p & 0x80 ? 0x1b : 0);
+    q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 0xff;
+    q ^= q & 0x80 ? 0x09 : 0;
+    var x = q, s = q;
+    for (var i = 0; i < 4; i++) { x = ((x << 1) | (x >> 7)) & 0xff; s ^= x; }
+    sbox[p] = (s ^ 0x63) & 0xff;
+  } while (p !== 1);
+  sbox[0] = 0x63;
+  SZ_SBOX = sbox;
+}
+function szUtf8(str) {
+  var out = [];
+  var enc = unescape(encodeURIComponent(str));
+  for (var i = 0; i < enc.length; i++) out.push(enc.charCodeAt(i) & 0xff);
+  return out;
+}
+function szAesEncryptBlock(input, roundKeys, rounds) {
+  var s = input.slice();
+  function addRound(r) { for (var i = 0; i < 16; i++) s[i] ^= roundKeys[r * 16 + i]; }
+  function xtime(a) { return ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff; }
+  addRound(0);
+  for (var round = 1; round <= rounds; round++) {
+    for (var i = 0; i < 16; i++) s[i] = SZ_SBOX[s[i]];
+    var t = s.slice();
+    // ShiftRows（列优先布局 s[col*4+row]）
+    for (var row = 0; row < 4; row++)
+      for (var col = 0; col < 4; col++)
+        s[col * 4 + row] = t[((col + row) % 4) * 4 + row];
+    if (round < rounds) {
+      for (var c = 0; c < 4; c++) {
+        var a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+        s[c * 4]     = xtime(a0) ^ (xtime(a1) ^ a1) ^ a2 ^ a3;
+        s[c * 4 + 1] = a0 ^ xtime(a1) ^ (xtime(a2) ^ a2) ^ a3;
+        s[c * 4 + 2] = a0 ^ a1 ^ xtime(a2) ^ (xtime(a3) ^ a3);
+        s[c * 4 + 3] = (xtime(a0) ^ a0) ^ a1 ^ a2 ^ xtime(a3);
+      }
+    }
+    addRound(round);
+  }
+  return s;
+}
+function szAesKeyExpand(key) {
+  szInitSbox();
+  var Nk = key.length / 4, rounds = Nk + 6;
+  var w = key.slice();
+  var rcon = 1;
+  for (var i = Nk; i < 4 * (rounds + 1); i++) {
+    var temp = w.slice((i - 1) * 4, i * 4);
+    if (i % Nk === 0) {
+      temp = [SZ_SBOX[temp[1]] ^ rcon, SZ_SBOX[temp[2]], SZ_SBOX[temp[3]], SZ_SBOX[temp[0]]];
+      rcon = ((rcon << 1) ^ (rcon & 0x80 ? 0x1b : 0)) & 0xff;
+    } else if (Nk > 6 && i % Nk === 4) {
+      temp = temp.map(function (b) { return SZ_SBOX[b]; });
+    }
+    for (var j = 0; j < 4; j++) w.push(w[(i - Nk) * 4 + j] ^ temp[j]);
+  }
+  return { roundKeys: w, rounds: rounds };
+}
+function szBase64(bytes) {
+  var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var out = "";
+  for (var i = 0; i < bytes.length; i += 3) {
+    var b0 = bytes[i], b1 = i + 1 < bytes.length ? bytes[i + 1] : 0, b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += chars[b0 >> 2] + chars[((b0 & 3) << 4) | (b1 >> 4)];
+    out += i + 1 < bytes.length ? chars[((b1 & 15) << 2) | (b2 >> 6)] : "=";
+    out += i + 2 < bytes.length ? chars[b2 & 63] : "=";
+  }
+  return out;
+}
+function szEncryptV2(plain, keyStr, ivStr) {
+  var key = szUtf8(keyStr), iv = szUtf8(ivStr);
+  var data = szUtf8(plain);
+  var pad = 16 - (data.length % 16);
+  for (var i = 0; i < pad; i++) data.push(pad);
+  var expanded = szAesKeyExpand(key);
+  var prev = iv.slice(), out = iv.slice();
+  for (var off = 0; off < data.length; off += 16) {
+    var block = [];
+    for (var j = 0; j < 16; j++) block.push(data[off + j] ^ prev[j]);
+    var enc = szAesEncryptBlock(block, expanded.roundKeys, expanded.rounds);
+    out = out.concat(enc);
+    prev = enc;
+  }
+  return "V2:" + szBase64(out);
+}
 
 var SZ_STORE = "szzgh_data";
 var SZ_BASE = "https://lsapp.szzgh.org:99";
 var SZ_CATEGORY = "4BDD2459CFDE48C99C376EDA440AAEB4"; // 学习成长
 var SZ_COLUMNS = {
-  article: "2C7504ADD2DF4503B07CB40EBC24C7AF", // 工会动态
-  video: "D8C9821B50C54E7FA052AAA21EBBB301",   // 视频专栏
-  audio: "73EAC971970C40BA940380DEDA8971A1"    // 音频专栏
+  article: "2C7504ADD2DF4503B07CB40EBC24C7AF",
+  video: "D8C9821B50C54E7FA052AAA21EBBB301",
+  audio: "73EAC971970C40BA940380DEDA8971A1"
 };
+var SZ_SIG = { 101: "sig001", 103: "sig003", 104: "sig004", 105: "sig005", 106: "sig006", 108: "sig007" };
 var SZ_TYPES = { "阅读文章": 104, "观看视频": 105, "分享文章": 106, "收听音频": 108 };
 
-function szNotify(sub, body) {
-  try { $notification.post("深工能量树", sub || "", body || ""); } catch (e) {}
-}
+function szNotify(sub, body) { try { $notification.post("深工能量树", sub || "", body || ""); } catch (e) {} }
 function szLog(m) { console.log("[深工能量树] " + m); }
 function szSleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-function szLoad() {
-  try { return JSON.parse($persistentStore.read(SZ_STORE) || "{}") || {}; } catch (e) { return {}; }
-}
-function szSave(st) {
-  try { $persistentStore.write(JSON.stringify(st), SZ_STORE); } catch (e) {}
-}
+function szLoad() { try { return JSON.parse($persistentStore.read(SZ_STORE) || "{}") || {}; } catch (e) { return {}; } }
+function szSave(st) { try { $persistentStore.write(JSON.stringify(st), SZ_STORE); } catch (e) {} }
 function szHeader(headers, name) {
   if (!headers) return "";
   var lower = name.toLowerCase();
@@ -36,38 +124,23 @@ function szCapture() {
   var url = ($request && $request.url) || "";
   if (url.indexOf("lsapp.szzgh.org") === -1) return;
   var st = szLoad();
-  var changed = false;
   var token = szHeader($request.headers, "token");
-  if (token && token !== st.token) { st.token = token; changed = true; }
+  var changed = token && token !== st.token;
+  if (token) st.token = token;
   var ua = szHeader($request.headers, "User-Agent");
   if (ua) st.ua = ua;
-  if (url.indexOf("completePointTask") !== -1 && $request.body) {
-    try {
-      var body = JSON.parse($request.body);
-      if (body.apiId && body.buryingPointType) {
-        st.apiIds = st.apiIds || {};
-        if (st.apiIds[body.buryingPointType] !== body.apiId) {
-          st.apiIds[body.buryingPointType] = body.apiId;
-          changed = true;
-          szLog("已更新 apiId 类型 " + body.buryingPointType);
-        }
-      }
-    } catch (e) {}
-  }
   st.at = Date.now();
   szSave(st);
   var now = Date.now();
   if (changed && (!st.notifiedAt || now - st.notifiedAt > 3600000)) {
-    st.notifiedAt = now;
-    szSave(st);
-    var have = st.apiIds ? Object.keys(st.apiIds).sort().join("/") : "无";
-    szNotify("CK/apiId 已更新", "已存类型：" + have + "（104阅读 105视频 106分享 108音频）");
+    st.notifiedAt = now; szSave(st);
+    szNotify("CK 已更新", "token 已保存，apiId 定时现算不用手动刷新");
   }
 }
 
-function szPost(st, path, body, isJson) {
+function szReq(st, method, path, body, isJson) {
   return new Promise(function (resolve, reject) {
-    $httpClient.post({
+    var opts = {
       url: SZ_BASE + path,
       headers: {
         "token": st.token,
@@ -76,124 +149,98 @@ function szPost(st, path, body, isJson) {
         "Referer": "https://servicewechat.com/wxb7a23c5650537af6/431/page-frame.html"
       },
       body: body || ""
-    }, function (err, resp, data) {
+    };
+    var cb = function (err, resp, data) {
       if (err) { reject(new Error(String(err))); return; }
       var json = null;
       try { json = JSON.parse(data || ""); } catch (e) {}
       resolve({ status: resp ? resp.status : 0, json: json });
-    });
-  });
-}
-function szGet(st, path) {
-  return new Promise(function (resolve, reject) {
-    $httpClient.get({
-      url: SZ_BASE + path,
-      headers: {
-        "token": st.token,
-        "content-type": "application/x-www-form-urlencoded",
-        "User-Agent": st.ua || "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.81",
-        "Referer": "https://servicewechat.com/wxb7a23c5650537af6/431/page-frame.html"
-      }
-    }, function (err, resp, data) {
-      if (err) { reject(new Error(String(err))); return; }
-      var json = null;
-      try { json = JSON.parse(data || ""); } catch (e) {}
-      resolve({ status: resp ? resp.status : 0, json: json });
-    });
+    };
+    if (method === "GET") $httpClient.get(opts, cb); else $httpClient.post(opts, cb);
   });
 }
 
-async function szListIds(st, column, limit) {
-  var res = await szPost(st, "/api/ebs/ebs/operationNewsInfo/queryShowPageList",
-    JSON.stringify({ titles: "", pkOperationColumn: column, page: 1, limit: limit || 10 }), true);
+async function szListIds(st, column) {
+  var res = await szReq(st, "POST", "/api/ebs/ebs/operationNewsInfo/queryShowPageList",
+    JSON.stringify({ titles: "", pkOperationColumn: column, page: 1, limit: 10 }), true);
   var list = res.json && res.json.data && res.json.data.list;
-  if (!list) return [];
-  return list.map(function (x) { return x.pkOperationNewsInfo; }).filter(Boolean);
-}
-async function szComplete(st, type, pkRelevance) {
-  var body = { apiId: st.apiIds[type], buryingPointType: type, systemType: 0 };
-  if (pkRelevance) body.pkRelevance = pkRelevance;
-  var res = await szPost(st, "/api/ebs/point/pointTask/completePointTask", JSON.stringify(body), true);
-  return res.json || { code: -1, msg: "HTTP " + res.status };
+  return list ? list.map(function (x) { return x.pkOperationNewsInfo; }).filter(Boolean) : [];
 }
 
 async function szTask() {
   var st = szLoad();
-  if (!st.token) {
-    szNotify("尚未获取 CK", "请打开微信深i工小程序进深工能量树一次");
+  if (!st.token) { szNotify("尚未获取 CK", "请打开微信深i工小程序进深工能量树一次"); return; }
+  // 每次现拿密钥
+  var keyRes = await szReq(st, "POST", "/api/ebs/member/encryption/reKey", "", false);
+  var kd = keyRes.json && (keyRes.json.data || keyRes.json);
+  var secretKey = kd && kd.secretKey, iv = kd && kd.iv;
+  if (!secretKey || !iv) {
+    szNotify("拿密钥失败，CK 可能已失效", (keyRes.json && keyRes.json.msg) || ("HTTP " + keyRes.status));
     return;
   }
-  st.apiIds = st.apiIds || {};
-  var balRes = await szPost(st, "/api/ebs/point/memberPoint/getUserPoint", "", false);
-  var balance = balRes.json && balRes.json.data;
-  var listRes = await szPost(st, "/api/ebs/point/energytree/userTaskListByCategory?typeId=" + SZ_CATEGORY, "", false);
-  var tasks = listRes.json && listRes.json.data;
-  if (!tasks) {
-    szNotify("任务列表失败，CK 可能已失效", (listRes.json && listRes.json.msg) || ("HTTP " + listRes.status));
-    return;
+  function apiId(type) { return szEncryptV2(SZ_SIG[type], secretKey, iv); }
+  async function complete(type, pk) {
+    var body = { apiId: apiId(type), buryingPointType: type, systemType: 0 };
+    if (pk) body.pkRelevance = pk;
+    var res = await szReq(st, "POST", "/api/ebs/point/pointTask/completePointTask", JSON.stringify(body), true);
+    return res.json || { code: -1, msg: "HTTP " + res.status };
   }
   var lines = [];
-  var needRefresh = [];
-  // 先做阅读/分享/视频，最后音频（要等5分钟一段）
+  // 登录 101 / 入会 103（已完成会返回任务已完成，不重复加分）
+  for (var extra of [101, 103]) {
+    var er = await complete(extra, null);
+    szLog(extra + " 结果 code=" + er.code + " " + (er.data || er.msg || ""));
+    if (String(er.code) === "0") lines.push((extra === 101 ? "登录" : "入会") + " " + (er.data || "成功"));
+  }
+  var balRes = await szReq(st, "POST", "/api/ebs/point/memberPoint/getUserPoint", "", false);
+  var balance = balRes.json && balRes.json.data;
+  var listRes = await szReq(st, "POST", "/api/ebs/point/energytree/userTaskListByCategory?typeId=" + SZ_CATEGORY, "", false);
+  var tasks = listRes.json && listRes.json.data;
+  if (!tasks) { szNotify("任务列表失败", (listRes.json && listRes.json.msg) || ("HTTP " + listRes.status)); return; }
   var order = ["阅读文章", "分享文章", "观看视频", "收听音频"];
   var articles = null, videos = null, audios = null;
-  for (var oi = 0; oi < order.length; oi++) {
-    var name = order[oi];
+  for (var name of order) {
     var task = null;
-    for (var i = 0; i < tasks.length; i++) if (tasks[i].name === name) task = tasks[i];
+    for (var t of tasks) if (t.name === name) task = t;
     if (!task) continue;
     if (task.isTaskComplete || task.point >= task.taskPointTotal) {
       lines.push(name + " 已满 " + task.point + "/" + task.taskPointTotal);
       continue;
     }
     var type = SZ_TYPES[name];
-    if (!st.apiIds[type]) {
-      needRefresh.push(name);
-      lines.push(name + " 缺 apiId，跳过");
-      continue;
-    }
     var single = name === "收听音频" ? 20 : 10;
     var count = Math.ceil((task.taskPointTotal - task.point) / single);
-    var ids = [];
+    var ids;
     if (name === "阅读文章" || name === "分享文章") {
-      if (!articles) articles = await szListIds(st, SZ_COLUMNS.article, 10);
+      if (!articles) articles = await szListIds(st, SZ_COLUMNS.article);
       ids = articles;
     } else if (name === "观看视频") {
-      if (!videos) videos = await szListIds(st, SZ_COLUMNS.video, 10);
+      if (!videos) videos = await szListIds(st, SZ_COLUMNS.video);
       ids = videos;
     } else {
-      if (!audios) audios = await szListIds(st, SZ_COLUMNS.audio, 10);
+      if (!audios) audios = await szListIds(st, SZ_COLUMNS.audio);
       ids = audios;
     }
     var done = 0;
     for (var c = 0; c < count; c++) {
       var pk = ids[(c + (name === "分享文章" ? 3 : 0)) % Math.max(ids.length, 1)];
       if (!pk) break;
-      await szGet(st, "/api/ebs/ebs/operationNewsInfo/info/" + pk);
+      await szReq(st, "GET", "/api/ebs/ebs/operationNewsInfo/info/" + pk, "", false);
       var wait = name === "收听音频" ? 310000 : name === "阅读文章" ? 12000 : name === "观看视频" ? 15000 : 3000;
       szLog(name + " 第" + (c + 1) + "次，等待 " + Math.round(wait / 1000) + " 秒");
       await szSleep(wait);
-      var r = await szComplete(st, type, pk);
+      var r = await complete(type, pk);
       szLog(name + " 结果 code=" + r.code + " " + (r.data || r.msg || ""));
       if (String(r.code) === "0") done++;
       else if (String(r.code) === "202") { lines.push(name + " 已完成"); break; }
-      else {
-        lines.push(name + " 失败：" + (r.msg || r.code));
-        if (String(r.code) === "201") needRefresh.push(name);
-        break;
-      }
+      else { lines.push(name + " 失败：" + (r.msg || r.code)); break; }
       await szSleep(2000 + Math.floor(Math.random() * 2000));
     }
     if (done) lines.push(name + " +" + done * single);
   }
-  var bal2 = await szPost(st, "/api/ebs/point/memberPoint/getUserPoint", "", false);
+  var bal2 = await szReq(st, "POST", "/api/ebs/point/memberPoint/getUserPoint", "", false);
   var balance2 = bal2.json && bal2.json.data;
-  var title = "余额 " + (balance2 != null ? balance2 : balance);
-  if (needRefresh.length) {
-    szNotify(title + "，apiId 需刷新", lines.join("\n") + "\n请进小程序手动完成：" + needRefresh.join("、"));
-  } else {
-    szNotify(title, lines.join("\n"));
-  }
+  szNotify("余额 " + (balance2 != null ? balance2 : balance), lines.join("\n"));
 }
 
 if (typeof $request !== "undefined" && $request && $request.url) {

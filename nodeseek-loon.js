@@ -23,7 +23,7 @@ function loonFetch(opts) {
         const fn = method === "post" ? $httpClient.post : $httpClient.get;
         fn.call($httpClient, opts, (err, response, data) => {
             if (err) { reject(new Error(String(err))); return; }
-            resolve({ statusCode: response && response.status, body: data || "" });
+            resolve({ statusCode: response && response.status, headers: (response && response.headers) || {}, body: data || "" });
         });
     });
 }
@@ -34,6 +34,25 @@ const isGetHeader =
   typeof $request !== "undefined" &&
   !!$request &&
   /nodeseek\.com\/api\/account\/getInfo\//.test($request.url || "");
+
+
+function refreshCookieFromResponse(resp, saved) {
+  try {
+    const h = (resp && resp.headers) || {};
+    const sc = h["Set-Cookie"] || h["set-cookie"];
+    if (!sc) return false;
+    const list = Array.isArray(sc) ? sc : [sc];
+    const jar = {};
+    String(saved["Cookie"] || "").split(";").forEach(kv => { const i = kv.indexOf("="); if (i > 0) jar[kv.slice(0,i).trim()] = kv.slice(i+1).trim(); });
+    let changed = false;
+    list.forEach(c => { const first = String(c).split(";")[0]; const i = first.indexOf("="); if (i > 0) { jar[first.slice(0,i).trim()] = first.slice(i+1).trim(); changed = true; } });
+    if (!changed) return false;
+    saved["Cookie"] = Object.keys(jar).map(k => k + "=" + jar[k]).join("; ");
+    $persistentStore.write(JSON.stringify(saved), NS_HEADER_KEY);
+    console.log("[NS] cookie auto-refreshed from Set-Cookie");
+    return true;
+  } catch (e) { return false; }
+}
 
 const NEED_KEYS = [
   "Connection",
@@ -143,7 +162,7 @@ function runCheckin() {
   };
 
   loonFetch(myRequest).then(
-    (resp) => {
+    (resp) => { refreshCookieFromResponse(resp, savedHeaders);
       const status = resp.statusCode;
       const body = resp.body || "";
 

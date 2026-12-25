@@ -1,0 +1,6 @@
+#!name=WeGame领Q币CK抓取
+#!desc=只抓CK,无定时
+[Script]
+http-request ^https:\/\/www\.wegame\.com\.cn\/api\/act\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/wegame-loon.js, tag=WeGameCK抓取, enable=true
+[MITM]
+hostname = www.wegame.com.cn

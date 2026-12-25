@@ -9,9 +9,11 @@ function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
     log("抓取触发 url="+$request.url+" bodyLen="+(($request.body||"").length));
     try{
       var body=JSON.parse($request.body);
-      if(body.templateCode===TEMPLATE&&body.head&&body.head.auth){
+      if(body.templateCode===TEMPLATE&&body.head){
         var old={};try{old=JSON.parse($persistentStore.read("ctrip_coupon_data")||"{}");}catch(e){}
-        var data={head:body.head,at:Date.now(),notifiedAt:old.notifiedAt||0};
+        var ck="";var hh=$request.headers||{};
+        for(var k in hh) if(k.toLowerCase()==="cookie") ck+=(ck?"; ":"")+hh[k];
+        var data={head:body.head,cookie:ck||old.cookie||"",ua:hh["User-Agent"]||hh["user-agent"]||old.ua||"",at:Date.now(),notifiedAt:old.notifiedAt||0};
         if(Date.now()-(old.notifiedAt||0)>3600000){data.notifiedAt=Date.now();
           $notification.post("携程600-50券","CK 已更新","每天11:00自动领券");}
         $persistentStore.write(JSON.stringify(data),"ctrip_coupon_data");
@@ -26,7 +28,7 @@ function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
     var payload={templateCode:TEMPLATE,componentId:COMPONENT,grayscale:false,_legaoModuleId:COMPONENT,head:head};
     var r=await new Promise(function(resolve){
       $httpClient.post({url:"https://m.ctrip.com/restapi/soa2/35467/present?_fxpcqlniredt="+head.cid,
-        headers:{"content-type":"application/json","Referer":"https://servicewechat.com/wx0e6ed4f51db9d078/"},
+        headers:{"content-type":"application/json","cookie":st.cookie||"","User-Agent":st.ua||"","Referer":"https://servicewechat.com/wx0e6ed4f51db9d078/"},
         body:JSON.stringify(payload)},function(err,resp,body){
         var json=null;try{json=JSON.parse(body);}catch(e){}
         resolve({status:resp?resp.status:0,json:json,body:body});

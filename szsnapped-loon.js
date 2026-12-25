@@ -90,9 +90,13 @@ function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
   if(!items.length){ notify("没拿到商品列表", JSON.stringify(list.json||list.body).slice(0,120)); $done(); return; }
   function rank(name){ for(var i=0;i<CFG.priority.length;i++) if(name.indexOf(CFG.priority[i])>-1) return i; return 99; }
   items.sort(function(a,b){ return rank(a.goodsName)-rank(b.goodsName); });
-  var addr=await req(st,"GET","member/getDefaultAddress?deptId=46",{deptId:46});
-  var addressId=addr.json&&addr.json.data&&(addr.json.data.id||addr.json.data.addressId);
-  if(!addressId && addr.json) { for(var k in addr.json){ var v=addr.json[k]; if(v&&typeof v==="object"&&v.id) addressId=v.id; } }
+  var addr=await req(st,"GET","member/getDefaultAddress",{});
+  var addressId=null;
+  try{
+    var arr=JSON.parse(addr.json.msg);
+    if(arr&&arr.length) addressId=arr[0].id;
+  }catch(e){}
+  if(!addressId && addr.json && addr.json.data) addressId=addr.json.data.id||addr.json.data.addressId;
   log("默认地址: "+(addressId?"已获取":"没获取到 "+JSON.stringify(addr.json).slice(0,150)));
   if(!addressId){ notify("没拿到默认地址","先在小程序里设好默认收货地址"); $done(); return; }
   for(var idx=0; idx<items.length; idx++){

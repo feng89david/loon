@@ -29,11 +29,7 @@ function loonFetch(opts) {
 }
 
 const NS_HEADER_KEY = "NS_NodeseekHeaders";
-// Loon 定时/手动运行时 $request 可能是空对象，必须靠真实 URL 区分抓取与签到
-const isGetHeader =
-  typeof $request !== "undefined" &&
-  !!$request &&
-  /nodeseek\.com\/api\/account\/getInfo\//.test($request.url || "");
+const isGetHeader = typeof $request !== "undefined" && $request && /\/api\/account\/getInfo\//.test($request.url || "");
 
 const NEED_KEYS = [
   "Connection",
@@ -70,7 +66,7 @@ if (isGetHeader) {
   const picked = pickNeedHeaders(allHeaders);
 
   if (!picked || Object.keys(picked).length === 0) {
-    console.log("[NS] picked headers empty");
+    console.log("[NS] picked headers empty, count:", Object.keys(allHeaders).length);
     $notification.post("NS Headers 获取失败", "", "未获取到指定请求头，请重新再试一次。");
     $done({});
   } else {
@@ -84,17 +80,12 @@ if (isGetHeader) {
     $done({});
   }
 } else {
-  runCheckin();
-}
-
-function runCheckin() {
   // 🔹 读取已保存指定 headers，重放签到请求：https://www.nodeseek.com/api/attendance?random=true
   const raw = $persistentStore.read(NS_HEADER_KEY);
   if (!raw) {
     $notification.post("NS签到结果", "无法签到", "本地没有已保存的请求头，请先抓包访问一次 个人页面。");
     $done();
-    return;
-  }
+  } else {
 
   let savedHeaders = {};
   try {
@@ -103,8 +94,9 @@ function runCheckin() {
     console.log("[NS] parse saved headers failed:", e);
     $notification.post("NS签到结果", "无法签到", "本地保存的请求头数据损坏，请重新访问一次个人页面。");
     $done();
-    return;
+    savedHeaders = null;
   }
+  if (savedHeaders) {
 
   const url = `https://www.nodeseek.com/api/attendance?random=true`;
   const method = `POST`;
@@ -185,4 +177,7 @@ function runCheckin() {
       $done();
     }
   );
+  }
+  }
+  }
 }

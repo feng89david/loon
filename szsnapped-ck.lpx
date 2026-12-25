@@ -1,0 +1,7 @@
+#!name=深圳工会抢购抓CK
+#!desc=只抓 CK(token/cookie/csrf), 不定时, 抢购脚本手动运行
+#!author=haha
+[Script]
+http-request ^https://miniapp-gig\.szzgh\.org/benefits/web-plat/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/szsnapped-loon.js, requires-body=false, timeout=30, tag=深圳抢购抓CK
+[MITM]
+hostname = miniapp-gig.szzgh.org

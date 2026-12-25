@@ -21,10 +21,10 @@
 //   商品详情页抓包 getDetailInfo 里能看到 snappedId 和 snappedSkuId
 //   addressId 在 getDefaultAddress 返回里, 或下单抓包里
 var CFG = {
-  goodsSnappedId: "",      // 必填, 如 "2612240031"
-  goodsSnappedSkuId: "",   // 必填
-  addressId: "",           // 必填
-  retryTimes: 60,          // 429/失败重试次数
+  // 优先顺序: 按关键词从上到下抢, 没货/失败顺延下一个; 改成你想要的顺序
+  priority: ["牙膏", "洗衣液", "纸", "蒲公英"],
+  tagId: "1363285052163108864",  // 0元专区
+  retryTimes: 30,          // 每件商品 429/失败重试次数
   retryIntervalMs: 1000    // 重试间隔
 };
 var SALT = "oKVfu5xB0efFIq8uxOCk5c3XRvKdecHK";
@@ -82,26 +82,39 @@ function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
   // 抢购模式
   var st=null; try{ st=JSON.parse($persistentStore.read("szsnapped_data")||"null"); }catch(e){}
   if(!st || !st.token){ notify("没抓到 CK","先打开深圳工会抢购小程序一次"); $done(); return; }
-  if(!CFG.goodsSnappedId || !CFG.goodsSnappedSkuId || !CFG.addressId){
-    var pts=await req(st,"GET","snapped/getPoints?deptId=46",{deptId:46});
-    log("积分查询: "+JSON.stringify(pts.json));
-    notify("先填配置","goodsSnappedId/skuId/addressId 还没填, 当前积分 "+(pts.json?pts.json.point:"?"));
-    $done(); return;
-  }
-  for(var i=1;i<=CFG.retryTimes;i++){
-    var r=await req(st,"POST","snapped/orderCommit",{
-      goodsSnappedId:CFG.goodsSnappedId, addressId:CFG.addressId,
-      goodsSnappedSkuId:CFG.goodsSnappedSkuId, orderRemark:"" });
-    log("第"+i+"次 HTTP "+r.status+" "+JSON.stringify(r.json||r.body).slice(0,200));
-    if(r.json && (r.json.code===200||r.json.code===0)){
-      notify("抢购成功","第"+i+"次下单成功"); $done(); return;
+  var pts=await req(st,"GET","snapped/getPoints?deptId=46",{deptId:46});
+  log("积分: "+(pts.json?pts.json.point:"?"));
+  var list=await req(st,"GET","snapped/getByTagId?deptId=46&tagId="+CFG.tagId,{deptId:46,tagId:CFG.tagId});
+  var items=(list.json&&list.json.snappedList)||[];
+  log("0元专区商品 "+items.length+" 件");
+  if(!items.length){ notify("没拿到商品列表", JSON.stringify(list.json||list.body).slice(0,120)); $done(); return; }
+  function rank(name){ for(var i=0;i<CFG.priority.length;i++) if(name.indexOf(CFG.priority[i])>-1) return i; return 99; }
+  items.sort(function(a,b){ return rank(a.goodsName)-rank(b.goodsName); });
+  var addr=await req(st,"GET","member/getDefaultAddress?deptId=46",{deptId:46});
+  var addressId=addr.json&&addr.json.data&&(addr.json.data.id||addr.json.data.addressId);
+  if(!addressId && addr.json) { for(var k in addr.json){ var v=addr.json[k]; if(v&&typeof v==="object"&&v.id) addressId=v.id; } }
+  log("默认地址: "+(addressId?"已获取":"没获取到 "+JSON.stringify(addr.json).slice(0,150)));
+  if(!addressId){ notify("没拿到默认地址","先在小程序里设好默认收货地址"); $done(); return; }
+  for(var idx=0; idx<items.length; idx++){
+    var it=items[idx];
+    var sku=it.skuList&&it.skuList[0];
+    log("候选: "+it.goodsName+" 已抢"+it.soldPercentage+"% 积分"+it.point);
+    if(it.soldPercentage>=100 || !sku){ log("  没货, 顺延下一个"); continue; }
+    for(var i=1;i<=CFG.retryTimes;i++){
+      var r=await req(st,"POST","snapped/orderCommit",{
+        goodsSnappedId:it.id, addressId:String(addressId),
+        goodsSnappedSkuId:sku.id, orderRemark:"" });
+      log("  第"+i+"次 HTTP "+r.status+" "+JSON.stringify(r.json||r.body).slice(0,200));
+      if(r.json && (r.json.code===200||r.json.code===0)){
+        notify("抢购成功", it.goodsName); $done(); return;
+      }
+      var msg=(r.json&&(r.json.message||r.json.msg))||"";
+      if(msg.indexOf("售罄")>-1||msg.indexOf("已抢完")>-1||msg.indexOf("库存")>-1||msg.indexOf("重复参与")>-1){
+        log("  "+msg+", 顺延下一个"); break;
+      }
+      if(i<CFG.retryTimes) await sleep(CFG.retryIntervalMs);
     }
-    var msg=(r.json&&(r.json.message||r.json.msg))||"";
-    if(msg && msg.indexOf("售罄")>-1 || msg.indexOf("已抢完")>-1 || msg.indexOf("库存不足")>-1){
-      notify("已售罄",msg); $done(); return;
-    }
-    if(i<CFG.retryTimes) await sleep(CFG.retryIntervalMs);
   }
-  notify("抢购结束","重试 "+CFG.retryTimes+" 次未成功, 看日志");
+  notify("抢购结束","优先列表都试完了, 没抢到, 看日志");
   $done();
 })();

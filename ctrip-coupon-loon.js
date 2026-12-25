@@ -5,7 +5,8 @@ function log(s){console.log("[携程领券] "+s);}
 function notify(t,b){log(t+" "+b);$notification.post("携程600-50券",t,b);}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 (async function(){
-  if(typeof $request!=="undefined"&&$request&&$request.body){
+  if(typeof $request!=="undefined"&&$request){
+    log("抓取触发 url="+$request.url+" bodyLen="+(($request.body||"").length));
     try{
       var body=JSON.parse($request.body);
       if(body.templateCode===TEMPLATE&&body.head&&body.head.auth){

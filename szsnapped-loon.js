@@ -109,7 +109,10 @@ function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
         notify("抢购成功", it.goodsName); $done(); return;
       }
       var msg=(r.json&&(r.json.message||r.json.msg))||"";
-      if(msg.indexOf("售罄")>-1||msg.indexOf("已抢完")>-1||msg.indexOf("库存")>-1||msg.indexOf("重复参与")>-1){
+      if(msg.indexOf("重复参与")>-1||msg.indexOf("本月")>-1){
+        notify("本月已抢购成功", msg); $done(); return;
+      }
+      if(msg.indexOf("售罄")>-1||msg.indexOf("已抢完")>-1||msg.indexOf("库存")>-1){
         log("  "+msg+", 顺延下一个"); break;
       }
       if(i<CFG.retryTimes) await sleep(CFG.retryIntervalMs);

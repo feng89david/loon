@@ -1,0 +1,9 @@
+#!name=南航签到CK抓取
+#!desc=只抓 Cookie，不含定时。打开南航小程序签到页自动抓取。
+#!author=feng89david
+
+[Script]
+http-request ^https:\/\/wxapi\.csair\.com\/marketing-tools\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/csair-loon.js, requires-body=false, tag=南航签到CK抓取
+
+[MITM]
+hostname = %APPEND% wxapi.csair.com

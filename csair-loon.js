@@ -1,0 +1,84 @@
+// 南航签到 Loon 版
+// 双模式：rewrite 抓 Cookie 存本地 csair_data；定时/手动运行签到
+const KEY = "csair_data";
+const BASE = "https://wxapi.csair.com/marketing-tools";
+const QS = "?type=APPTYPE&chanel=ss&lang=zh";
+
+function notify(t, s, b) { $notification.post(t, s || "", b || ""); }
+function done(v) { $done(v || {}); }
+
+function saveFromRequest() {
+  const h = $request.headers || {};
+  const cookie = h.Cookie || h.cookie || "";
+  const ua = h["User-Agent"] || h["user-agent"] || "";
+  if (!cookie) return done();
+  let old = {};
+  try { old = JSON.parse($persistentStore.read(KEY) || "{}"); } catch (e) {}
+  const now = Date.now();
+  $persistentStore.write(JSON.stringify({ cookie, ua, at: now, notifiedAt: old.notifiedAt || 0 }), KEY);
+  if (now - (old.notifiedAt || 0) > 3600000) {
+    const d = JSON.parse($persistentStore.read(KEY));
+    d.notifiedAt = now;
+    $persistentStore.write(JSON.stringify(d), KEY);
+    notify("南航签到", "Cookie 已抓取", "");
+  }
+  done();
+}
+
+function req(method, path, body, data) {
+  return new Promise((resolve) => {
+    const opt = {
+      url: BASE + path + (path.includes("?") ? "&" + QS.slice(1) : QS),
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: data.cookie,
+        "User-Agent": data.ua || "",
+        Referer: "https://wxapi.csair.com/h5/sign/",
+        Origin: "https://wxapi.csair.com",
+      },
+      timeout: 15000,
+    };
+    if (body) opt.body = JSON.stringify(body);
+    $httpClient[method.toLowerCase()](opt, (err, resp, text) => {
+      if (err) return resolve({ err: String(err) });
+      let json = null;
+      try { json = JSON.parse(text); } catch (e) {}
+      // 自动刷新 CK：服务器下发 Set-Cookie 时合并保存
+      const sc = (resp.headers && (resp.headers["Set-Cookie"] || resp.headers["set-cookie"])) || "";
+      if (sc) {
+        const map = {};
+        data.cookie.split(";").forEach((p) => { const i = p.indexOf("="); if (i > 0) map[p.slice(0, i).trim()] = p.slice(i + 1).trim(); });
+        String(sc).split(/,(?=[^;]+?=)/).forEach((p) => { const kv = p.split(";")[0]; const i = kv.indexOf("="); if (i > 0) map[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); });
+        data.cookie = Object.keys(map).map((k) => k + "=" + map[k]).join("; ");
+        data.at = Date.now();
+        $persistentStore.write(JSON.stringify(data), KEY);
+      }
+      resolve({ status: resp.status, json, text });
+    });
+  });
+}
+
+async function run() {
+  let data = null;
+  try { data = JSON.parse($persistentStore.read(KEY) || "null"); } catch (e) {}
+  if (!data || !data.cookie) { notify("南航签到", "还没有 Cookie", "打开南航小程序签到页抓取一次"); return done(); }
+  const r = await req("POST", "/activity/join", { activityType: "sign", channel: "mini", entrance: 1 }, data);
+  if (r.err) { notify("南航签到", "请求失败", r.err); return done(); }
+  const d = (r.json && r.json.data) || {};
+  const msg = d.result || (r.json && r.json.respMsg) || ("HTTP " + r.status);
+  const now = new Date();
+  const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, "0");
+  const last = new Date(y, now.getMonth() + 1, 0).getDate();
+  const cal = await req("GET", "/sign/getSignCalendarNew?startQueryDate=" + y + m + "01&endQueryDate=" + y + m + last, null, data);
+  let days = "";
+  if (cal.json && cal.json.data && cal.json.data.dateList) days = "本月已签 " + cal.json.data.dateList.length + " 天";
+  console.log("南航签到: " + msg + " " + days);
+  notify("南航签到", msg, days);
+  done();
+}
+
+if (typeof $request !== "undefined" && $request && $request.url && $request.url.includes("wxapi.csair.com/marketing-tools/")) {
+  saveFromRequest();
+} else {
+  run();
+}

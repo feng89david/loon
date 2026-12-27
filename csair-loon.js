@@ -72,8 +72,14 @@ async function run() {
   const cal = await req("GET", "/sign/getSignCalendarNew?startQueryDate=" + y + m + "01&endQueryDate=" + y + m + last, null, data);
   let days = "";
   if (cal.json && cal.json.data && cal.json.data.dateList) days = "本月已签 " + cal.json.data.dateList.length + " 天";
-  console.log("南航签到: " + msg + " " + days);
+  const award = await req("GET", "/sign/getUserAwardContent", null, data);
+  let lottery = 0;
+  if (award.json && Array.isArray(award.json.data)) {
+    lottery = award.json.data.filter((a) => a && a.awardType === "lotteryAward" && String(a.awardStatus || "").toLowerCase().includes("waitreceive")).length;
+  }
+  console.log("南航签到: " + msg + " " + days + (lottery ? " 有抽奖机会" : ""));
   notify("南航签到", msg, days);
+  if (lottery) notify("南航抽奖", "有抽奖机会", "打开南航小程序签到页抽奖，需手动过滑块");
   done();
 }
 

@@ -15,7 +15,7 @@ function req(method,path,body,st){
 (async function(){
   if(typeof $request!=="undefined"&&$request){
     var hh=$request.headers||{}, auth=hh.Authorization||hh.authorization;
-    if(auth){
+    if(auth&&auth.length>50){
       var old={};try{old=JSON.parse($persistentStore.read("wgh_data")||"{}");}catch(e){}
       var data={auth:auth,ua:hh["User-Agent"]||hh["user-agent"]||"",referer:hh.Referer||hh.referer||"",at:Date.now(),notifiedAt:old.notifiedAt||0};
       if(Date.now()-(old.notifiedAt||0)>3600000){data.notifiedAt=Date.now();
@@ -32,6 +32,9 @@ function req(method,path,body,st){
   var stats=d.frontDrawStats||{};
   log(d.title+" 可抽 "+(stats.remainingDailyDrawCount)+" 今日可中 "+(stats.remainingDailyAwardCount));
   (d.lotteryPrizes||[]).forEach(function(p){log(p.title+" 库存 "+p.stock);});
+  if(stats.remainingTotalDrawCount===0){
+    notify("活动总次数已用完","整个活动每人1次，已用完；继续每天12:01检查，规则改回再抽");$done();return;
+  }
   if(!d.can_attend||stats.remainingDailyAwardCount===0&&stats.remainingDailyDrawCount===0){
     notify("今日已抽过","明天12点刷新后再抽");$done();return;
   }

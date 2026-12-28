@@ -1,7 +1,7 @@
 // 福州工会知识答题（Loon 版）
 // 类型：双模式脚本。抓 CK 插件（fzgh-ck.lpx，含 MITM ec.fzszgh.com）负责抓 Cookie；
 // 定时任务每天自动抽题、按服务端标记的正确答案作答、提交后抽奖。
-// 依据 2026-12-24 Loon 抓包 175 判读：zzsj 抽题 / tjsj 提交 / cjdyq 抽奖 / jrqk 今日情况。
+// 依据 2026-12-28 12PM白手动抓包：jrqk -> zzsj type=1&sfxx=1 -> type=0&sfxx=1 多次 -> type=2&sfxx=1 -> type=2 下发token -> 等约110秒 -> tjsj -> cjdyq。
 // Cookie 只存手机本地 fzgh_cookie_data，不外发。
 
 var FZGH_STORE = "fzgh_cookie_data";
@@ -110,10 +110,33 @@ async function fzghTask() {
     fzghNotify("尚未获取 CK", "请打开微信福州工会进入知识答题页一次后自动获取");
     return;
   }
-  // 抽题
-  var draw = await fzghPost(st, "zzsj", "type=0", "application/x-www-form-urlencoded");
-  var data = draw.json && draw.json.data;
-  var tmList = data && data.tmList;
+  var lines = [];
+  // 1. 今日情况（手动流程先查 jrqk）
+  try {
+    var jr = await fzghPost(st, "jrqk", "", null);
+    var jrMsg = (jr.json && jr.json.message) || ("HTTP " + jr.status);
+    fzghLog("今日情况：" + jrMsg);
+    lines.push("今日情况：" + jrMsg);
+    if (jr.json && String(jr.json.code) !== "200") {
+      fzghNotify("今日不能参加", jrMsg);
+      return;
+    }
+  } catch (e) { fzghLog("查今日情况失败：" + String(e && e.message || e)); }
+  // 2. 按手动流程抽题：type=1&sfxx=1 进页面 -> type=0&sfxx=1 多次 -> type=2&sfxx=1 -> type=2 下发 token
+  var seq = ["type=1&sfxx=1"];
+  var zeros = 6 + Math.floor(Math.random() * 3); // 6-8 次
+  for (var zi = 0; zi < zeros; zi++) seq.push("type=0&sfxx=1");
+  seq.push("type=2&sfxx=1");
+  seq.push("type=2");
+  var draw = null, data = null, tmList = null, start = null;
+  for (var si = 0; si < seq.length; si++) {
+    if (si > 0) await fzghSleep(300 + Math.floor(Math.random() * 1700));
+    draw = await fzghPost(st, "zzsj", seq[si], "application/x-www-form-urlencoded");
+    data = draw.json && draw.json.data;
+    tmList = data && data.tmList;
+    start = new Date();
+    fzghLog("抽题 " + seq[si] + " -> code=" + (draw.json && draw.json.code) + " 题数=" + (tmList ? tmList.length : 0) + (data && data.token ? " 有token" : ""));
+  }
   if (!draw.json || String(draw.json.code) !== "200" || !tmList || !tmList.length) {
     var msg = (draw.json && draw.json.message) || ("HTTP " + draw.status);
     fzghLog("抽题失败：" + msg);
@@ -121,13 +144,15 @@ async function fzghTask() {
     return;
   }
   var token = data.token || "";
-  var start = new Date();
+  lines.push("抽到 " + tmList.length + " 题");
+  var wrongIdx = Math.floor(Math.random() * tmList.length);
   var tmArray = tmList.map(function (tm, i) {
     var xxList = tm.xxList || [];
     var pick = null;
     for (var j = 0; j < xxList.length; j++) {
       if (String(xxList[j].sfzqda) === "1") { pick = xxList[j]; break; }
     }
+    if (i === wrongIdx) { var wrong = xxList.filter(function (x) { return String(x.sfzqda) !== "1"; }); if (wrong.length) pick = wrong[Math.floor(Math.random() * wrong.length)]; }
     if (!pick) pick = xxList[0] || {};
     return {
       tmid: String(tm.id),
@@ -136,9 +161,9 @@ async function fzghTask() {
       tmpx: String(i + 1)
     };
   });
-  // 模拟真人答题时长：每题约 3-5 秒
-  var waitMs = tmArray.length * (3000 + Math.floor(Math.random() * 2000));
-  fzghLog("抽到 " + tmArray.length + " 题，等待 " + Math.round(waitMs / 1000) + " 秒后提交");
+  // 模拟真人答题时长：每题约 9-13 秒（总约 110 秒），故意错 1 题；dtkssj 对齐最后一次 zzsj
+  var waitMs = 0; for (var wi = 0; wi < tmArray.length; wi++) waitMs += 9000 + Math.floor(Math.random() * 4000);
+  fzghLog("等待 " + Math.round(waitMs / 1000) + " 秒后提交（故意错第 " + (wrongIdx + 1) + " 题）");
   await fzghSleep(waitMs);
   var end = new Date();
   var submit = await fzghPost(st, "tjsj", JSON.stringify({
@@ -151,13 +176,14 @@ async function fzghTask() {
   if (String(sj.code) !== "200") {
     var smsg = sj.message || ("HTTP " + submit.status);
     fzghLog("提交失败：" + smsg);
-    fzghNotify("答题提交失败", smsg);
+    lines.push("提交失败：" + smsg);
+    fzghNotify("答题提交失败", lines.join("\n"));
     return;
   }
-  var lines = ["提交成功，正确率 " + (sj.zcl != null ? sj.zcl : "?")];
+  lines.push("提交成功，正确率 " + (sj.zcl != null ? sj.zcl : "?"));
   // 抽奖
   try {
-    await fzghSleep(1500 + Math.floor(Math.random() * 1500));
+    await fzghSleep(2000 + Math.floor(Math.random() * 1000));
     var lot = await fzghPost(st, "cjdyq", "", null);
     var lj = lot.json || {};
     lines.push("抽奖：" + (lj.message || ("HTTP " + lot.status)));
@@ -165,7 +191,7 @@ async function fzghTask() {
     lines.push("抽奖失败：" + String(e && e.message || e));
   }
   fzghLog(lines.join(" | "));
-  fzghNotify(lines[0], lines.slice(1).join("\n"));
+  fzghNotify(lines[lines.length - 2] || "答题完成", lines.join("\n"));
 }
 
 if (typeof $request !== "undefined" && $request && $request.url) {

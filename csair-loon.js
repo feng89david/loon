@@ -1,6 +1,7 @@
 // 南航签到 Loon 版
 // 双模式：rewrite 抓 Cookie 存本地 csair_data；定时/手动运行签到
 const KEY = "csair_data";
+const SUCCESS_KEY = "csair_last_success_date";
 const BASE = "https://wxapi.csair.com/marketing-tools";
 const QS = "?type=APPTYPE&chanel=ss&lang=zh";
 
@@ -58,12 +59,19 @@ function req(method, path, body, data) {
   });
 }
 
+function todayStr() {
+  const n = new Date();
+  return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+}
+
 async function run() {
+  // 当天已签到成功：后续定时直接停，不再请求不再通知；第二天日期变了自动继续
+  if ($persistentStore.read(SUCCESS_KEY) === todayStr()) { console.log("南航签到: 今天已成功，跳过"); return done(); }
   let data = null;
   try { data = JSON.parse($persistentStore.read(KEY) || "null"); } catch (e) {}
-  if (!data || !data.cookie) { notify("南航签到", "还没有 Cookie", "打开南航小程序签到页抓取一次"); return done(); }
+  if (!data || !data.cookie) { notify("南航签到失败", "还没有 Cookie", "打开南航小程序签到页抓取一次，成功前每30分钟提醒"); return done(); }
   const r = await req("POST", "/activity/join", { activityType: "sign", channel: "mini", entrance: 1 }, data);
-  if (r.err) { notify("南航签到", "请求失败", r.err); return done(); }
+  if (r.err) { notify("南航签到失败", "请求失败", r.err + "，成功前每30分钟提醒"); return done(); }
   const d = (r.json && r.json.data) || {};
   const msg = d.result || (r.json && r.json.respMsg) || ("HTTP " + r.status);
   const now = new Date();
@@ -77,8 +85,16 @@ async function run() {
   if (award.json && Array.isArray(award.json.data)) {
     lottery = award.json.data.filter((a) => a && a.awardType === "lotteryAward" && String(a.awardStatus || "").toLowerCase().includes("waitreceive")).length;
   }
+  const calText = JSON.stringify((cal.json && cal.json.data && cal.json.data.dateList) || []);
+  const todayCompact = todayStr().replace(/-/g, "");
+  const success = /签到成功|已经签到|已签到/.test(msg) || calText.includes(todayCompact) || calText.includes(todayStr());
   console.log("南航签到: " + msg + " " + days + (lottery ? " 有抽奖机会" : ""));
-  notify("南航签到", msg, days);
+  if (success) {
+    $persistentStore.write(todayStr(), SUCCESS_KEY);
+    notify("南航签到", msg, days);
+  } else {
+    notify("南航签到失败", msg, (days ? days + "；" : "") + "成功前每30分钟提醒，打开南航小程序签到页可刷新 Cookie");
+  }
   if (lottery) notify("南航抽奖", "有抽奖机会", "打开南航小程序签到页抽奖，需手动过滑块");
   done();
 }

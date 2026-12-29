@@ -16,12 +16,15 @@ function saveFromRequest() {
   let old = {};
   try { old = JSON.parse($persistentStore.read(KEY) || "{}"); } catch (e) {}
   const now = Date.now();
-  $persistentStore.write(JSON.stringify({ cookie, ua, at: now, notifiedAt: old.notifiedAt || 0 }), KEY);
+  // 自动刷新：任意南航请求带的新 Cookie 覆盖旧的；明显变短的残缺 Cookie 不覆盖
+  if (old.cookie && cookie.length < old.cookie.length * 0.8) return done();
+  const changed = cookie !== old.cookie;
+  $persistentStore.write(JSON.stringify({ cookie, ua: ua || old.ua || "", at: now, notifiedAt: old.notifiedAt || 0 }), KEY);
   if (now - (old.notifiedAt || 0) > 3600000) {
     const d = JSON.parse($persistentStore.read(KEY));
     d.notifiedAt = now;
     $persistentStore.write(JSON.stringify(d), KEY);
-    notify("南航签到", "Cookie 已抓取", "");
+    notify("南航签到", old.cookie ? "Cookie 已自动刷新" : "Cookie 已抓取", "");
   }
   done();
 }
@@ -64,7 +67,7 @@ function todayStr() {
   return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
 }
 
-async function run() {
+async function run(retried) {
   // 当天已签到成功：后续定时直接停，不再请求不再通知；第二天日期变了自动继续
   if ($persistentStore.read(SUCCESS_KEY) === todayStr()) { console.log("南航签到: 今天已成功，跳过"); return done(); }
   let data = null;
@@ -92,14 +95,18 @@ async function run() {
   if (success) {
     $persistentStore.write(todayStr(), SUCCESS_KEY);
     notify("南航签到", msg, days);
-  } else {
+  } else if (!retried && /登录|失效|未登录|401|session|token/i.test(msg + " " + r.status)) {
+    // 像伊利那样：失效时重读本机最新 Cookie（刚打开过小程序会被插件刷新），变了就重试一次
+    let fresh = null;
+    try { fresh = JSON.parse($persistentStore.read(KEY) || "null"); } catch (e) {}
+    if (fresh && fresh.cookie && fresh.cookie !== data.cookie) { console.log("南航签到: Cookie 已刷新，重试"); return run(true); }
     notify("南航签到失败", msg, (days ? days + "；" : "") + "成功前每30分钟提醒，打开南航小程序签到页可刷新 Cookie");
   }
   if (lottery) notify("南航抽奖", "有抽奖机会", "打开南航小程序签到页抽奖，需手动过滑块");
   done();
 }
 
-if (typeof $request !== "undefined" && $request && $request.url && $request.url.includes("wxapi.csair.com/marketing-tools/")) {
+if (typeof $request !== "undefined" && $request && $request.url && $request.url.includes("wxapi.csair.com/")) {
   saveFromRequest();
 } else {
   run();

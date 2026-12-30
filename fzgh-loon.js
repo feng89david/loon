@@ -111,7 +111,10 @@ async function fzghTask() {
     return;
   }
   var lines = [];
-  // 1. 今日情况（手动流程先查 jrqk）
+  // 0. 手动流程（2026-12-30 抓包4）：先 zzsj type=0&sfxx=1 进页面
+  try { await fzghPost(st, "zzsj", "type=0&sfxx=1", "application/x-www-form-urlencoded"); } catch(e){}
+  await fzghSleep(5000 + Math.floor(Math.random()*1000));
+  // 1. 今日情况 jrqk
   try {
     var jr = await fzghPost(st, "jrqk", "", null);
     var jrMsg = (jr.json && jr.json.message) || ("HTTP " + jr.status);
@@ -122,21 +125,13 @@ async function fzghTask() {
       return;
     }
   } catch (e) { fzghLog("查今日情况失败：" + String(e && e.message || e)); }
-  // 2. 按手动流程抽题：type=1&sfxx=1 进页面 -> type=0&sfxx=1 多次 -> type=2&sfxx=1 -> type=2 下发 token
-  var seq = ["type=1&sfxx=1"];
-  var zeros = 6 + Math.floor(Math.random() * 3); // 6-8 次
-  for (var zi = 0; zi < zeros; zi++) seq.push("type=0&sfxx=1");
-  seq.push("type=2&sfxx=1");
-  seq.push("type=2");
-  var draw = null, data = null, tmList = null, start = null;
-  for (var si = 0; si < seq.length; si++) {
-    if (si > 0) await fzghSleep(300 + Math.floor(Math.random() * 1700));
-    draw = await fzghPost(st, "zzsj", seq[si], "application/x-www-form-urlencoded");
-    data = draw.json && draw.json.data;
-    tmList = data && data.tmList;
-    start = new Date();
-    fzghLog("抽题 " + seq[si] + " -> code=" + (draw.json && draw.json.code) + " 题数=" + (tmList ? tmList.length : 0) + (data && data.token ? " 有token" : ""));
-  }
+  // 2. 手动流程：jrqk 后 zzsj type=0（不带 sfxx）下发正式题+token，只调一次
+  await fzghSleep(5000 + Math.floor(Math.random()*1000));
+  var draw = await fzghPost(st, "zzsj", "type=0", "application/x-www-form-urlencoded");
+  var data = draw.json && draw.json.data;
+  var tmList = data && data.tmList;
+  var start = new Date();
+  fzghLog("抽题 type=0 -> code=" + (draw.json && draw.json.code) + " 题数=" + (tmList ? tmList.length : 0) + (data && data.token ? " 有token" : " 无token"));
   if (!draw.json || String(draw.json.code) !== "200" || !tmList || !tmList.length) {
     var msg = (draw.json && draw.json.message) || ("HTTP " + draw.status);
     fzghLog("抽题失败：" + msg);
@@ -162,7 +157,7 @@ async function fzghTask() {
     };
   });
   // 模拟真人答题时长：每题约 9-13 秒（总约 110 秒），故意错 1 题；dtkssj 对齐最后一次 zzsj
-  var waitMs = 0; for (var wi = 0; wi < tmArray.length; wi++) waitMs += 9000 + Math.floor(Math.random() * 4000);
+  var waitMs = 0; for (var wi = 0; wi < tmArray.length; wi++) waitMs += 7500 + Math.floor(Math.random() * 1500);
   fzghLog("等待 " + Math.round(waitMs / 1000) + " 秒后提交（故意错第 " + (wrongIdx + 1) + " 题）");
   await fzghSleep(waitMs);
   var end = new Date();
@@ -183,7 +178,7 @@ async function fzghTask() {
   lines.push("提交成功，正确率 " + (sj.zcl != null ? sj.zcl : "?"));
   // 抽奖
   try {
-    await fzghSleep(2000 + Math.floor(Math.random() * 1000));
+    await fzghSleep(5000 + Math.floor(Math.random() * 1000));
     var lot = await fzghPost(st, "cjdyq", "", null);
     var lj = lot.json || {};
     lines.push("抽奖：" + (lj.message || ("HTTP " + lot.status)));

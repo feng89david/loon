@@ -1,0 +1,6 @@
+#!name=新就业形态答题CK抓取
+#!desc=只抓CK无定时，打开活动页面自动抓取/刷新
+[Script]
+http-request ^https:\/\/yyacth5\.hzkj\.net\/api\/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/xjy-loon.js, requires-body=false, tag=新就业形态CK抓取, enable=true
+[Mitm]
+hostname = yyacth5.hzkj.net

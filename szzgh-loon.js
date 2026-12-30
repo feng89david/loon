@@ -204,6 +204,7 @@ async function szTask() {
     var er = await complete(extra, null);
     szLog(extra + " 结果 code=" + er.code + " " + (er.data || er.msg || ""));
     if (String(er.code) === "0") lines.push((extra === 101 ? "登录" : "入会") + " " + (er.data || "成功"));
+    await szSleep(5000 + Math.floor(Math.random() * 1000));
   }
   var balRes = await szReq(st, "POST", "/api/ebs/point/memberPoint/getUserPoint", "", false);
   var balance = balRes.json && balRes.json.data;
@@ -248,9 +249,10 @@ async function szTask() {
       if (String(r.code) === "0") done++;
       else if (String(r.code) === "202") { lines.push(name + " 已完成"); break; }
       else { lines.push(name + " 失败：" + (r.msg || r.code)); break; }
-      await szSleep(2000 + Math.floor(Math.random() * 2000));
+      await szSleep(5000 + Math.floor(Math.random() * 1000));
     }
     if (done) lines.push(name + " +" + done * single);
+    await szSleep(5000 + Math.floor(Math.random() * 1000));
   }
   // 了解工会：浏览10秒各+10，type108，apiId 明文为拼音代码
   try {
@@ -276,7 +278,7 @@ async function szTask() {
           if (String(ur.code) === "202") { lines.push(ut.name + " 已完成"); uDone = true; break; }
         }
         if (!uDone) lines.push(ut.name + " 失败");
-        await szSleep(1500);
+        await szSleep(5000 + Math.floor(Math.random() * 1000));
       }
     }
   } catch (e) { szLog("了解工会失败：" + String(e && e.message || e)); }

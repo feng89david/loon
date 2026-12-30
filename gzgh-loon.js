@@ -203,11 +203,11 @@ async function gzTask() {
       gzLog(task.name + " 领取结果 data=" + pts + " " + ((recv.json && recv.json.msg) || ("HTTP " + recv.status)));
       if (pts != null && Number(pts) > 0) { gained += Number(pts); total += Number(pts); }
       else break;
-      await gzSleep(1500);
+      await gzSleep(5000 + Math.floor(Math.random() * 1000));
     }
     if (gained > 0) lines.push(task.name + " +" + gained);
     else lines.push(task.name + (gotConfig ? " 未到账" : " 已完成"));
-    await gzSleep(800);
+    await gzSleep(5000 + Math.floor(Math.random() * 1000));
   }
   var balInfo = await gzBalance(st);
   var balance = balInfo && balInfo.num;

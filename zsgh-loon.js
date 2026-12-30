@@ -134,7 +134,7 @@ async function zsTask() {
     lines.push("签到 " + ((r1.json && r1.json.msg) || r1.status));
     if (r1.json && String(r1.json.code) === "0") total += 5;
   }
-  await zsSleep(1500);
+  await zsSleep(5000 + Math.floor(Math.random() * 1000));
 
   var shareStatus = await zsReq(st, "/api/member-mall/member/dailyShare/status");
   var ss = shareStatus.json && shareStatus.json.data;
@@ -146,7 +146,7 @@ async function zsTask() {
     lines.push("分享 " + ((r2.json && r2.json.msg) || r2.status));
     if (r2.json && String(r2.json.code) === "0") total += 10;
   }
-  await zsSleep(1500);
+  await zsSleep(5000 + Math.floor(Math.random() * 1000));
 
   var browseStatus = await zsReq(st, "/api/member-mall/member/newsBrowse/status");
   var bs = browseStatus.json && browseStatus.json.data;
@@ -162,7 +162,7 @@ async function zsTask() {
       zsLog("浏览 第" + (i + 1) + "次 结果 " + ((r3.json && r3.json.msg) || ("HTTP " + r3.status)) + " " + JSON.stringify(r3.json && r3.json.data));
       if (r3.json && String(r3.json.code) === "0") { done++; total += 10; }
       else { lines.push("浏览 失败：" + ((r3.json && r3.json.msg) || r3.status)); break; }
-      await zsSleep(1500);
+      await zsSleep(5000 + Math.floor(Math.random() * 1000));
     }
     if (done) lines.push("浏览 +" + done * 10);
   }

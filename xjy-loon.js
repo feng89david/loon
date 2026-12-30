@@ -1,4 +1,4 @@
-// 新就业形态答题抽奖 Loon 版
+// 川工之家新就业形态答题抽奖 Loon 版
 // 双模式：插件抓 CK（请求头+接口地址）；定时/手动答题+抽奖，系统繁忙一直重试
 const KEY = "xjy_data";
 const ACT = "ACID_2133386249429000192";
@@ -19,7 +19,7 @@ function saveFromRequest(){
   for(const name of ["getDetails","check/vieAnswer","findTopicList","extendOperateRecord/count"]) if(url.includes(name))d.urls[name]=url;
   const changed=now-(d.at||0)>60000; d.at=now;
   $persistentStore.write(JSON.stringify(d),KEY);
-  if(changed&&now-(d.notifiedAt||0)>3600000){d.notifiedAt=now;$persistentStore.write(JSON.stringify(d),KEY);notify("新就业形态答题","CK 已抓取/刷新","");}
+  if(changed&&now-(d.notifiedAt||0)>3600000){d.notifiedAt=now;$persistentStore.write(JSON.stringify(d),KEY);notify("川工之家新就业形态答题","CK 已抓取/刷新","");}
   done();
 }
 function req(method,url,body,headers){
@@ -45,12 +45,12 @@ async function reqRetry(method,url,body,headers,label){
 }
 async function run(){
   const d=load();
-  if(!d.headers){notify("新就业形态答题失败","还没有 CK","打开活动页面一次抓取");return done();}
+  if(!d.headers){notify("川工之家新就业形态答题失败","还没有 CK","打开活动页面一次抓取");return done();}
   const urls=d.urls||{};
   const topicUrl=urls["findTopicList"]||(BASE+"/findTopicList?activityId="+ACT);
   const topics=await reqRetry("GET",topicUrl,null,d.headers,"拉题");
   const list=topics.json&&topics.json.data;
-  if(!Array.isArray(list)||!list.length){notify("新就业形态答题失败","拉题失败",(topics.json&&topics.json.message)||topics.err||("HTTP "+topics.status));return done();}
+  if(!Array.isArray(list)||!list.length){notify("川工之家新就业形态答题失败","拉题失败",(topics.json&&topics.json.message)||topics.err||("HTTP "+topics.status));return done();}
   const answers={};
   for(const q of list){
     let ans=q.answer;
@@ -61,23 +61,23 @@ async function run(){
   for(let round=1;round<=3;round++){
     const start=await reqRetry("POST",BASE+"/vieAnswer",{activityId:ACT,platform:"app"},d.headers,"开始答题");
     const autoId=start.json&&start.json.data&&start.json.data.autoId;
-    if(!autoId){notify("新就业形态答题失败","开始失败",(start.json&&start.json.message)||start.err||"");return done();}
+    if(!autoId){notify("川工之家新就业形态答题失败","开始失败",(start.json&&start.json.message)||start.err||"");return done();}
     const t0=Date.now();
     for(let i=0;i<list.length;i++){console.log("第"+(i+1)+"题");await gap();}
     const totalTime=(Date.now()-t0)/1000;
     const sub=await reqRetry("POST",BASE+"/vieAnswer",{activityId:ACT,totalTime,platform:"app",topicAnswers:answers,autoId},d.headers,"提交答题");
     console.log("提交结果 "+JSON.stringify(sub.json));
     if(sub.json&&sub.json.data===true){
-      notify("新就业形态答题","答题通过","开始抽奖，系统繁忙会自动一直重试");
+      notify("川工之家新就业形态答题","答题通过","开始抽奖，系统繁忙会自动一直重试");
       const draw=await reqRetry("POST",BASE+"/luckDraw/start",{awardPoolName:"none",activityId:ACT,platform:"app"},d.headers,"抽奖");
       const prize=draw.json&&draw.json.data&&draw.json.data.prizeName;
-      notify("新就业形态抽奖",prize||"抽奖失败",(draw.json&&draw.json.message)||draw.err||"");
+      notify("川工之家抽奖",prize||"抽奖失败",(draw.json&&draw.json.message)||draw.err||"");
       return done();
     }
-    notify("新就业形态答题","第"+round+"轮未通过，隔5-6秒再来","");
+    notify("川工之家新就业形态答题","第"+round+"轮未通过，隔5-6秒再来","");
     await gap();
   }
-  notify("新就业形态答题失败","3轮未通过","打开活动看看次数");
+  notify("川工之家新就业形态答题失败","3轮未通过","打开活动看看次数");
   done();
 }
 if(typeof $request!=="undefined"&&$request&&$request.url&&$request.url.includes("yyacth5.hzkj.net"))saveFromRequest();else run();

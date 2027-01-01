@@ -82,14 +82,13 @@ function req(method,path,body,st){
     var headers={
       "Accept":"application/json, text/plain, */*",
       "X-Requested-With":"XMLHttpRequest",
-      "tenant":TENANT,"tenantId":TENANT,"tenantid":TENANT,
-      "appkey":APPKEY,"activityId":ACTIVITY_ID,
-      "deviceId":st.deviceId||uuid(),
+      "tenant":TENANT,"tenantid":TENANT,
+      "appkey":APPKEY,"activityid":ACTIVITY_ID,
+      "deviceid":st.deviceId||uuid(),
       "token":st.token||"",
       "Cookie":st.cookie||"",
       "User-Agent":st.ua||"Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
       "Referer":"https://m.qianggonghui.com/ydd/activity-platform-client/?tenantId="+TENANT+"&appkey="+APPKEY,
-      "Origin":HOST,
       "Content-Type":"application/json"
     };
     var sh=signHeaders(st,path);

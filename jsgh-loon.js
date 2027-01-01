@@ -2,7 +2,7 @@
 (function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"江苏工会",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
 
 // 江苏工会每日任务 Loon 版，双模式：重写抓 CK，定时每天10:00
-// 已实现：每日阅读(阅读1+评论2+点赞1+分享1) + 每日答题1(答案接口返回)
+// 已实现：每日阅读(阅读1+评论2+点赞1+分享1) + 每日答题1 + 疗休养打卡(每月5分,canCheckIn后checkIn)
 var SITE_ID="0201e2dd3bfb40c386213423bb5f2f52";
 var COL_ID="c8bcaa070bf549c1939758a864a0941d";
 var WX_SITE="15d388702797454cb7537143d18f488d";
@@ -55,7 +55,8 @@ async function tasks(st){
     var d=old,changed=false;
     function set(k,v){if(v&&v!==d[k]){d[k]=v;changed=true;}}
     var cookie=hh.Cookie||hh.cookie||"";
-    if(url.indexOf("tyzy.jsghfw.cn")>=0){set("tyzyToken",hh["x-auth-token"]||hh["X-Auth-Token"]);if(cookie)set("tyzyCookie",cookie);}
+    if(url.indexOf("tyzy.jsghfw.cn")>=0){set("tyzyToken",hh["x-auth-token"]||hh["X-Auth-Token"]);set("satoken",hh.satoken||hh.Satoken);if(cookie)set("tyzyCookie",cookie);
+      var bm=url.match(/recuperate-check-in\/(?:canCheckIn|checkIn)\?baseId=(\d+)/);if(bm)set("baseId",bm[1]);}
     if(url.indexOf("www.jsghfw.cn")>=0&&cookie)set("wwwCookie",cookie);
     if(url.indexOf("mrytapi.jsghfw.cn")>=0){
       set("mrytToken",hh.token||hh.Token);
@@ -136,6 +137,19 @@ async function tasks(st){
       }else lines.push("答题 拉题失败");
     }
   }else lines.push("答题 没抓到答题CK，打开每日答题页一次");
+  // 疗休养打卡(每月5分)
+  if(st.satoken&&st.baseId){
+    var ch={"Accept":"application/json, text/plain, */*","satoken":st.satoken,"x-app-device":"desktop","x-login-type":"login","Origin":"https://tyzy.jsghfw.cn","Referer":"https://tyzy.jsghfw.cn/recuperate-app/activity-detail?id="+st.baseId,"User-Agent":ua(st),"Cookie":st.tyzyCookie||""};
+    await gap();
+    var can=await req("GET","https://tyzy.jsghfw.cn/recuperate-platform-app/recuperate-check-in/canCheckIn?baseId="+st.baseId,ch);
+    var cd=can.json&&can.json.data;
+    if(cd&&cd.canCheckIn){
+      await gap();
+      ch["Content-Type"]="application/json;charset=utf-8";
+      var ci=await req("POST","https://tyzy.jsghfw.cn/recuperate-platform-app/recuperate-check-in/checkIn?baseId="+st.baseId,ch,"null");
+      lines.push("疗休养打卡 "+((ci.json&&String(ci.json.code)==="0")?"成功 +5":"失败 "+((ci.json&&ci.json.msg)||ci.status)));
+    }else lines.push("疗休养打卡 "+((cd&&cd.reason)||"暂不可打卡"));
+  }else lines.push("疗休养打卡 没抓到打卡CK，打开疗休养基地详情页打卡一次");
   await gap();
   var after=await tasks(st);
   if(after)lines.push("最新进度 "+after.map(function(t){return t.enumIntegralEden+" "+t.getIntegral+"/"+t.sumIntegral;}).join("，"));

@@ -1,5 +1,5 @@
-// 工会抽奖「大事记抽奖」Loon 脚本, 双模式: rewrite抓CK, cron每天12:01自动抽奖
-var BASE="https://wgh-gonghui.shangbanzugroup.com/front/v1", LOTTERY_ID=114;
+// 工会抽奖「工送暖冬」Loon 脚本, 双模式: rewrite抓CK, cron每天12:01自动抽奖
+var BASE="https://wgh-gonghui.shangbanzugroup.com/front/v1", LOTTERY_ID=103;
 function log(s){console.log("[工会抽奖] "+s);}
 function notify(t,b){log(t+" "+b);$notification.post("工会抽奖",t,b);}
 function req(method,path,body,st){

@@ -118,6 +118,15 @@ function zsReq(st, path, bodyObj) {
   });
 }
 
+function zsOk(r) {
+  if (!r || !r.json) return false;
+  var c = String(r.json.code);
+  if (c === "0" || c === "200" || r.json.success === true) return true;
+  var d = r.json.data || {};
+  if (Number(d.grantedPoints) > 0) return true;
+  var m = String(r.json.msg || r.json.message || d.message || "");
+  return m.indexOf("成功") > -1;
+}
 async function zsTask() {
   var st = zsLoad();
   if (!st.token) { zsNotify("尚未获取 CK", "请打开微信中山工会小程序一次"); return; }
@@ -132,7 +141,7 @@ async function zsTask() {
     var r1 = await zsReq(st, "/api/member-mall/member/checkIn");
     zsLog("签到 结果 " + ((r1.json && r1.json.msg) || ("HTTP " + r1.status)) + " " + JSON.stringify(r1.json && r1.json.data));
     lines.push("签到 " + ((r1.json && r1.json.msg) || r1.status));
-    if (r1.json && String(r1.json.code) === "0") total += 5;
+    if (zsOk(r1)) total += Number(r1.json.data && r1.json.data.grantedPoints) || 5;
   }
   await zsSleep(5000 + Math.floor(Math.random() * 1000));
 
@@ -144,7 +153,7 @@ async function zsTask() {
     var r2 = await zsReq(st, "/api/member-mall/member/dailyShare");
     zsLog("分享 结果 " + ((r2.json && r2.json.msg) || ("HTTP " + r2.status)) + " " + JSON.stringify(r2.json && r2.json.data));
     lines.push("分享 " + ((r2.json && r2.json.msg) || r2.status));
-    if (r2.json && String(r2.json.code) === "0") total += 10;
+    if (zsOk(r2)) total += Number(r2.json.data && r2.json.data.grantedPoints) || 10;
   }
   await zsSleep(5000 + Math.floor(Math.random() * 1000));
 
@@ -160,7 +169,7 @@ async function zsTask() {
       await zsSleep(8000);
       var r3 = await zsReq(st, "/api/member-mall/member/newsBrowse");
       zsLog("浏览 第" + (i + 1) + "次 结果 " + ((r3.json && r3.json.msg) || ("HTTP " + r3.status)) + " " + JSON.stringify(r3.json && r3.json.data));
-      if (r3.json && String(r3.json.code) === "0") { done++; total += 10; }
+      if (zsOk(r3)) { done++; total += Number(r3.json.data && r3.json.data.grantedPoints) || 10; }
       else { lines.push("浏览 失败：" + ((r3.json && r3.json.msg) || r3.status)); break; }
       await zsSleep(5000 + Math.floor(Math.random() * 1000));
     }

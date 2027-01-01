@@ -56,13 +56,14 @@ async function tasks(st){
     function set(k,v){if(v&&v!==d[k]){d[k]=v;changed=true;}}
     var cookie=hh.Cookie||hh.cookie||"";
     if(url.indexOf("tyzy.jsghfw.cn")>=0){set("tyzyToken",hh["x-auth-token"]||hh["X-Auth-Token"]);set("satoken",hh.satoken||hh.Satoken);if(cookie)set("tyzyCookie",cookie);
-      var bm=url.match(/recuperate-check-in\/(?:canCheckIn|checkIn)\?baseId=(\d+)/);if(bm)set("baseId",bm[1]);}
+      var bm=url.match(/[?&]baseId=(\d+)/)||String(hh.Referer||hh.referer||"").match(/[?&]id=(\d{10,})/);if(bm)set("baseId",bm[1]);}
     if(url.indexOf("www.jsghfw.cn")>=0&&cookie)set("wwwCookie",cookie);
     if(url.indexOf("mrytapi.jsghfw.cn")>=0){
       set("mrytToken",hh.token||hh.Token);
       var m=url.match(/[?&](?:uid|memberid)=([^&]+)/);if(m)set("mrytUid",decodeURIComponent(m[1]));
     }
     if(body){
+      if(body.indexOf("=")<0||/^[A-Za-z0-9+/=\s]+$/.test(body)){try{body=atob(body);}catch(e){}}
       var q={};body.split("&").forEach(function(p){var i=p.indexOf("=");if(i>0)q[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g," "));});
       if(q.idCard&&q.idCard.length>100)set("idCard",q.idCard);
       if(q.biz_content){try{var biz=JSON.parse(q.biz_content);
@@ -86,8 +87,9 @@ async function tasks(st){
   // 文章列表
   var list=await gateway(st,"infolist",{resourceid:COL_ID,orderid:"",ordertype:"1",page:10,type:"1"});
   var ids=[];
-  try{var rt=list.inner.resource[0].resourcetitle;var re=/'titleid':\s*'([0-9a-f]{32})'/g,mm;
-    while((mm=re.exec(rt))&&ids.length<6)ids.push(mm[1]);}catch(e){}
+  try{var rt=list.inner.resource[0].resourcetitle;
+    if(Array.isArray(rt)){for(var ri=0;ri<rt.length&&ids.length<6;ri++)if(rt[ri].titleid)ids.push(rt[ri].titleid);}
+    else{var re=/'titleid':\s*'([0-9a-f]{32})'/g,mm;while((mm=re.exec(String(rt)))&&ids.length<6)ids.push(mm[1]);}}catch(e){}
   if(!ids.length){lines.push("阅读 文章列表失败 "+(list.msg||""));}
   else{
     var comments=["好","谢谢","学习了","支持","不错"];

@@ -126,6 +126,13 @@ function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
         log("  "+msg+", 没货了, 换下一个"); break;
       }
       // 访问人多/系统繁忙/稍后重试/429/网络错误等: 不放弃, 一直点下去
+      // 但每20次回查一次商品列表: 已抢100%/商品没了 = 真没货, 换下一个, 不空转
+      if(i%20===0){
+        var chk=await req(st,"GET","snapped/getByTagId?deptId=46&tagId="+CFG.tagId,{deptId:46,tagId:CFG.tagId});
+        var cur=((chk.json&&chk.json.snappedList)||[]).filter(function(x){ return x.id===it.id; })[0];
+        if(cur) log("  回查库存: 已抢"+cur.soldPercentage+"%");
+        if(!cur || cur.soldPercentage>=100){ log("  回查确认没货了, 换下一个"); break; }
+      }
       if(i<CFG.retryTimes) await sleep(CFG.retryIntervalMs);
     }
   }

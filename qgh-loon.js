@@ -93,7 +93,7 @@ function req(method,path,body,st){
     };
     var sh=signHeaders(st,path);
     for(var k in sh)headers[k]=sh[k];
-    var opt={url:HOST+path,method:method.toUpperCase(),headers:headers};
+    var opt={url:HOST+path,headers:headers};
     if(body!==undefined)opt.body=JSON.stringify(body);
     var fn=method.toUpperCase()==="GET"?$httpClient.get:$httpClient.post;
     fn(opt,function(err,resp,data){

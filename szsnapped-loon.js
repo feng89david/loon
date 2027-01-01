@@ -23,6 +23,8 @@
 var CFG = {
   // 优先顺序: 按关键词从上到下抢, 没货/失败顺延下一个; 改成你想要的顺序
   priority: ["霸王茶姬", "优酷", "爱奇艺", "哔哩哔哩", "网易云", "QQ音乐", "喜马拉雅"],
+  exclude: ["美图秀秀", "淘宝闪购", "超级吃货"],  // 这几个不要, 直接跳过
+  onlyPriority: true,  // 只抢优先列表里的, 没货也不顺延到其他商品
   tagId: "1363285052163108864",  // 0元专区
   retryTimes: 30,          // 每件商品 429/失败重试次数
   retryIntervalMs: 1000    // 重试间隔
@@ -103,6 +105,10 @@ function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
     var it=items[idx];
     var sku=it.skuList&&it.skuList[0];
     log("候选: "+it.goodsName+" 已抢"+it.soldPercentage+"% 积分"+it.point);
+    var excluded=false;
+    for(var e=0;e<CFG.exclude.length;e++) if(it.goodsName.indexOf(CFG.exclude[e])>-1) excluded=true;
+    if(excluded){ log("  在排除名单里, 不要, 跳过"); continue; }
+    if(CFG.onlyPriority && rank(it.goodsName)>=99){ log("  不在优先列表里, 不顺延抢这个, 跳过"); continue; }
     if(it.soldPercentage>=100 || !sku){ log("  没货, 顺延下一个"); continue; }
     for(var i=1;i<=CFG.retryTimes;i++){
       var r=await req(st,"POST","snapped/orderCommit",{

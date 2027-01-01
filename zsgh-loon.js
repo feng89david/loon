@@ -143,6 +143,16 @@ async function zsTask() {
     lines.push("签到 " + ((r1.json && r1.json.msg) || r1.status));
     if (zsOk(r1)) total += Number(r1.json.data && r1.json.data.grantedPoints) || 5;
   }
+  // 生日签到 +1000, 1次/年: 身份证生日当月登入自动签到, checkIn/status 里带 birthdayMonth/birthdayGranted, 无单独领取接口
+  if (cs && cs.birthdayMonth) {
+    if (cs.birthdayGranted) { zsLog("生日签到 已完成"); lines.push("生日签到 已完成"); }
+    else {
+      var bcs = await zsReq(st, "/api/member-mall/member/checkIn/status");
+      var bd = bcs.json && bcs.json.data;
+      if (bd && bd.birthdayGranted) { zsLog("生日签到 +1000"); lines.push("生日签到 +1000"); total += 1000; }
+      else { zsLog("生日签到 本月生日月, 尚未到账"); lines.push("生日签到 生日月待到账"); }
+    }
+  }
   await zsSleep(5000 + Math.floor(Math.random() * 1000));
 
   var shareStatus = await zsReq(st, "/api/member-mall/member/dailyShare/status");

@@ -88,7 +88,7 @@ function req(method,path,body,st){
       "token":st.token||"",
       "Cookie":st.cookie||"",
       "User-Agent":st.ua||"Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
-      "Referer":"https://m.qianggonghui.com/ydd/activity-platform-client/?tenantId="+TENANT+"&activityId="+ACTIVITY_ID,
+      "Referer":"https://m.qianggonghui.com/ydd/activity-platform-client/?tenantId="+TENANT+"&appkey="+APPKEY,
       "Origin":HOST,
       "Content-Type":"application/json"
     };
@@ -202,7 +202,7 @@ function ok(r){return r.json&&String(r.json.code)==="0";}
         {integralId:INTEGRAL_ID,oneIntegral:1},st);
       var msg=(dr.json&&dr.json.msg)||("HTTP "+dr.status);
       log("抽奖第"+drawGuard+"次 尝试"+attempt+"："+msg+" "+JSON.stringify(dr.json&&dr.json.data||"").slice(0,150));
-      if(dr.json&&dr.json.success){drawLines.push("抽中："+msg);drawn=true;points--;break;}
+      if(dr.json&&dr.json.success){drawLines.push("抽中："+((dr.json.data&&dr.json.data.prizeName)||msg));drawn=true;points--;break;}
       if(/火爆|稍候|繁忙/.test(msg))continue;
       if(/积分不足|扣减.*失败|次数|上限|已结束/.test(msg)){drawLines.push("抽奖停："+msg);points=0;drawn=true;break;}
       drawLines.push("抽奖返回："+msg);drawn=true;break;

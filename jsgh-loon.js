@@ -3,7 +3,6 @@
 
 // 江苏工会每日任务 Loon 版，双模式：重写抓 CK，定时每天10:00
 // 已实现：每日阅读(阅读1+评论2+点赞1+分享1) + 每日答题1(答案接口返回)
-// 未抓到接口(抓包290里没操作)：每日签到/健步签到/健步走/评价，通知里会标明
 var SITE_ID="0201e2dd3bfb40c386213423bb5f2f52";
 var COL_ID="c8bcaa070bf549c1939758a864a0941d";
 var WX_SITE="15d388702797454cb7537143d18f488d";
@@ -137,7 +136,6 @@ async function tasks(st){
       }else lines.push("答题 拉题失败");
     }
   }else lines.push("答题 没抓到答题CK，打开每日答题页一次");
-  lines.push("签到/健步/评价 接口未抓到，需手动");
   await gap();
   var after=await tasks(st);
   if(after)lines.push("最新进度 "+after.map(function(t){return t.enumIntegralEden+" "+t.getIntegral+"/"+t.sumIntegral;}).join("，"));

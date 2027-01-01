@@ -26,7 +26,7 @@ var CFG = {
   exclude: ["美图秀秀", "淘宝闪购", "超级吃货"],  // 这几个不要, 直接跳过
   onlyPriority: true,  // 只抢优先列表里的, 没货也不顺延到其他商品
   tagId: "1363285052163108864",  // 0元专区
-  retryTimes: 30,          // 每件商品 429/失败重试次数
+  retryTimes: 1800,        // 每件商品一直点: 访问人多/系统繁忙/429都继续重试, 没货才换下一个 (上限1800次约30分钟防挂死)
   retryIntervalMs: 1000    // 重试间隔
 };
 var SALT = "oKVfu5xB0efFIq8uxOCk5c3XRvKdecHK";
@@ -122,9 +122,10 @@ function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
       if(msg.indexOf("重复参与")>-1||msg.indexOf("本月")>-1){
         notify("本月已抢购成功", msg); $done(); return;
       }
-      if(msg.indexOf("售罄")>-1||msg.indexOf("已抢完")>-1||msg.indexOf("库存")>-1){
-        log("  "+msg+", 顺延下一个"); break;
+      if(msg.indexOf("售罄")>-1||msg.indexOf("已抢完")>-1||msg.indexOf("库存不足")>-1||msg.indexOf("没货")>-1||msg.indexOf("下架")>-1||msg.indexOf("活动已结束")>-1){
+        log("  "+msg+", 没货了, 换下一个"); break;
       }
+      // 访问人多/系统繁忙/稍后重试/429/网络错误等: 不放弃, 一直点下去
       if(i<CFG.retryTimes) await sleep(CFG.retryIntervalMs);
     }
   }

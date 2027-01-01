@@ -1,0 +1,7 @@
+#!name=疗休养云观CK抓取
+#!desc=打开疗休养活动页自动抓 token，每天10:05定时任务另加
+#!author=feng89david
+[Script]
+http-request ^https://m\.qianggonghui\.com/(mgh-activity-platform|gateway)/ script-path=https://raw.githubusercontent.com/feng89david/loon/main/qgh-loon.js, tag=疗休养云观CK抓取, enable=true
+[MITM]
+hostname = m.qianggonghui.com

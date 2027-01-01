@@ -190,7 +190,7 @@ async function zsTask() {
       }).filter(function (x) { return x.name && x.points > 0; });
       items.sort(function (a, b) { return a.points - b.points; });
       for (var it of items) {
-        var tag = it.stock > 0 ? "可换" : "没库存";
+        var tag = it.stock <= 0 ? "没库存" : (balance != null && it.points > balance ? "积分不够" : "可换");
         lines.push(tag + "：" + it.name + " " + it.points + "分（剩" + it.stock + "）");
       }
     }

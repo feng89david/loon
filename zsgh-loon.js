@@ -11,6 +11,9 @@
 // 头带 token、idempotent、domainCode=MOBILE、appId=1、Client-Type=MP、timestamp。
 
 // 纯 JS MD5（中山工会 sign 用：body 非 {} 时 sign=md5(body+timestamp+固定串)）
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"中山工会",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 function zsMd5(input) {
   function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
   function add(x, y) {

@@ -13,6 +13,9 @@
 // 余额：getJumpInfo(h5Code=sgsc) 换 ticket -> memberInfoByTicket 换商城 token
 //       -> queryMyIntegralCountV2。
 
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"广州工会",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 var GZ_BASE = "https://zh.gzgh.org.cn";
 var GZ_STORE = "gzgh_data";
 var GZ_TASKS = [

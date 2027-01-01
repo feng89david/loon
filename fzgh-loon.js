@@ -4,6 +4,9 @@
 // 依据 2026-12-28 12PM白手动抓包：jrqk -> zzsj type=1&sfxx=1 -> type=0&sfxx=1 多次 -> type=2&sfxx=1 -> type=2 下发token -> 等约110秒 -> tjsj -> cjdyq。
 // Cookie 只存手机本地 fzgh_cookie_data，不外发。
 
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"福州工会答题",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 var FZGH_STORE = "fzgh_cookie_data";
 var FZGH_BASE = "https://ec.fzszgh.com/api/fzgh/zsjd/szzsjd/";
 var FZGH_REFERER = "https://ec.fzszgh.com/mobilemode/mobile/view.html?appid=12001";

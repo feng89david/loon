@@ -1,5 +1,8 @@
 // 南航签到 Loon 版
 // 双模式：rewrite 抓 Cookie 存本地 csair_data；定时/手动运行签到
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"南航签到",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 const KEY = "csair_data";
 const SUCCESS_KEY = "csair_last_success_date";
 const BASE = "https://wxapi.csair.com/marketing-tools";

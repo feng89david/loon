@@ -1,4 +1,7 @@
 // 深圳工会抢购: js-sha256 (MIT) + 脚本本体
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"深圳工会抢购",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 /**
  * Minified by jsDelivr using Terser v5.37.0.
  * Original file: /npm/js-sha256@0.11.0/src/sha256.js

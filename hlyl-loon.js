@@ -1,5 +1,8 @@
 // 活力伊利签到 Loon 版（转自 ZenmoFeiShi/Qx hlyl.js v1.0.0）
 // 双模式：插件抓 CK 存本机；定时 08:23 签到。登录失效打开伊利之家小程序首页恢复
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"活力伊利签到",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 if (typeof $prefs === "undefined") {
   var $prefs = {
     valueForKey: function (k) { return $persistentStore.read(k); },

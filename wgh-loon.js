@@ -1,4 +1,7 @@
 // 工会抽奖「工送暖冬」Loon 脚本, 双模式: rewrite抓CK, cron每天12:01自动抽奖
+// [运行记录] 每次通知同时写入本机运行记录，供完成情况空间读取
+(function(){try{var _orig=$notification.post.bind($notification);$notification.post=function(t,s,b){try{var k="loon_run_records",arr=[];try{arr=JSON.parse($persistentStore.read(k)||"[]");}catch(e){}arr.push({script:"安徽工会抽奖",time:Date.now(),title:String(t||""),subtitle:String(s||""),body:String(b||"").slice(0,500)});if(arr.length>300)arr=arr.slice(-300);$persistentStore.write(JSON.stringify(arr),k);}catch(e){}return _orig(t,s,b);};}catch(e){}})();
+
 var BASE="https://wgh-gonghui.shangbanzugroup.com/front/v1", LOTTERY_ID=103;
 function log(s){console.log("[工会抽奖] "+s);}
 function notify(t,b){log(t+" "+b);$notification.post("工会抽奖",t,b);}

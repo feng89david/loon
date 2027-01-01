@@ -65,7 +65,7 @@ async function tasks(st){
     if(body){
       if(body.indexOf("=")<0||/^[A-Za-z0-9+/=\s]+$/.test(body)){try{body=atob(body);}catch(e){}}
       var q={};body.split("&").forEach(function(p){var i=p.indexOf("=");if(i>0)q[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1).replace(/\+/g," "));});
-      if(q.idCard&&q.idCard.length>100)set("idCard",q.idCard);
+      if(q.idCard&&q.idCard.length>50)set("idCard",q.idCard);
       if(q.biz_content){try{var biz=JSON.parse(q.biz_content);
         set("userId",biz.userId||biz.userid||biz.loginId);
         set("userName",biz.lgname||biz.userNmae);
@@ -73,8 +73,9 @@ async function tasks(st){
     }
     set("ua",hh["User-Agent"]||hh["user-agent"]);
     if(changed){
-      if(Date.now()-(old.notifiedAt||0)>3600000){d.notifiedAt=Date.now();
-        $notification.post("江苏工会","CK 已更新","每天10:00自动做任务");}
+      var got=[];if(d.idCard)got.push("阅读");if(d.satoken&&d.baseId)got.push("打卡");if(d.mrytToken)got.push("答题");
+      if(Date.now()-(old.notifiedAt||0)>300000){d.notifiedAt=Date.now();
+        $notification.post("江苏工会","CK 已抓到","已抓到："+(got.join("、")||"基础")+"，每天10:00自动做任务");}
       $persistentStore.write(JSON.stringify(d),"jsgh_data");
     }
     $done({});return;
@@ -97,7 +98,7 @@ async function tasks(st){
     await gap();
     await gateway(st,"infocontent",{siteid:SITE_ID,titleid:ids[0],resourceid:COL_ID,clienttype:"",isStatisticsUv:""});
     await gap();var p1=await point(st,ids[0],"YD");
-    lines.push("阅读 +"+p1.num);
+    lines.push("阅读 +"+p1.num+(p1.num?"":" "+p1.msg));
     // 评论2篇
     var cnum=0;
     for(var i=0;i<2&&i<ids.length;i++){
@@ -111,7 +112,7 @@ async function tasks(st){
     await gap();
     var lk=await gateway(st,"addUserLike",{siteId:SITE_ID,infoId:ids[0],loginId:st.userId||"",colId:COL_ID,state:0});
     await gap();var pl=await point(st,ids[0],"DZ");
-    lines.push("点赞 +"+pl.num);
+    lines.push("点赞 +"+pl.num+(pl.num?"":" "+pl.msg));
     // 分享(类型FX待验证)
     await gap();var pf=await point(st,ids[0],"FX");
     lines.push("分享 +"+pf.num+(pf.num?"":"（FX类型待验证）"));

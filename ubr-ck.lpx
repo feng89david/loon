@@ -1,5 +1,5 @@
 #!name=北京环球签到CK抓取
-#!desc=打开北京环球小程序签到页自动抓 CK，每天08:05定时任务另加
+#!desc=打开北京环球小程序签到页自动抓CK，每天08:05定时任务另加
 #!author=feng89david
 [Script]
 http-request ^https://bmp\.app\.universalbeijingresort\.com/2027_ubr_yunyingqiu/ubr2027/activity/(signIn|detail) script-path=https://raw.githubusercontent.com/feng89david/loon/main/ubr-loon.js, tag=北京环球签到CK抓取, enable=true

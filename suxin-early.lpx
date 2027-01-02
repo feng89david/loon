@@ -1,0 +1,9 @@
+#!name=苏新消费提前进页面
+#!desc=抓活动ID并给banner补跳转，提前进详情页复制链接
+#!author=feng89david
+
+[Script]
+http-response ^https:\/\/benefits\.chinaums\.com\/benefits\/web-sx\/(newBanner\/list4AllBanner|suxinActivity\/(list|getListByTag)) script-path=https://raw.githubusercontent.com/feng89david/loon/main/suxin-early-loon.js, requires-body=true, timeout=60, enable=true, tag=苏新消费提前进
+
+[MITM]
+hostname = benefits.chinaums.com
